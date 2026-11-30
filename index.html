@@ -2991,6 +2991,9 @@
     #public-feedback .pf-section-title {
       font-weight: 900; font-size: 1.05rem; color: var(--dark-brown); line-height: 1.3;
     }
+    #public-feedback .pf-section-end {
+      border-top: 2px solid var(--terra); margin: 1.4rem 0 .4rem; opacity: .55;
+    }
     #public-feedback .pf-section-help {
       font-size: .82rem; color: var(--text-muted); margin-top: .25rem; line-height: 1.5;
     }
@@ -11506,6 +11509,9 @@
         fbAnswerable(tpl.questions).length + ' question' + (fbAnswerable(tpl.questions).length === 1 ? '' : 's') +
         ' · No data is saved.</p>' +
       '<form class="pf-card" autocomplete="off" onsubmit="return false;">' +
+        // A template that asks for an optional name (q_name) is for an
+        // anonymous group form, so preview it without the name/email pair.
+        (tpl.questions.some(fbIsNameQ) ? '' :
         '<div class="pf-question">' +
           '<label class="pf-q-label">Your name<span class="pf-q-required">*</span></label>' +
           '<input type="text" class="pf-input" placeholder="First and last name" disabled />' +
@@ -11513,7 +11519,7 @@
         '<div class="pf-question">' +
           '<label class="pf-q-label">Your email<span class="pf-q-required">*</span></label>' +
           '<input type="email" class="pf-input" placeholder="So your teacher can follow up if helpful" disabled />' +
-        '</div>' +
+        '</div>') +
         tpl.questions.map(q => pfRenderBlock(q)).join('') +
         '<div class="pf-submit-row">' +
           '<button type="button" class="pf-submit-btn" disabled>Submit feedback</button>' +
@@ -11616,7 +11622,8 @@
           '<div class="meta-row">' +
             (teacher  ? 'Teacher: <b>' + escapeHtml(teacher.name)  + '</b> &nbsp;·&nbsp; ' : '') +
             (abfClass ? 'Class: <b>'   + escapeHtml(abfClass.name) + '</b> &nbsp;·&nbsp; ' : '') +
-            'Date: <span class="fillin"></span> &nbsp;·&nbsp; Name: <span class="fillin long"></span>' +
+            'Date: <span class="fillin"></span>' +
+            (group ? '' : ' &nbsp;·&nbsp; Name: <span class="fillin long"></span>') +
           '</div>' +
         '</header>' +
         '<main class="qbody' + (useTwoCol ? ' twocol' : '') + '">' + body + '</main>' +
@@ -11640,7 +11647,7 @@
   function fbRenderPaperBody(questions) {
     const numOf = {};
     let n = 0;
-    (questions || []).forEach(q => { if (!fbIsSection(q)) numOf[q.id] = ++n; });
+    (questions || []).forEach(q => { if (!fbIsSection(q) && !fbIsNameQ(q)) numOf[q.id] = ++n; });
     const condText = c => 'answer only if you answered ' + (c.equals) +
       (numOf[c.q] ? ' to question ' + numOf[c.q] : ' to the earlier question');
     const sameCond = (a, b) => !!a && !!b && a.q === b.q && String(a.equals) === String(b.equals);
@@ -11658,9 +11665,19 @@
           (q.help ? '<div class="ps-help">' + escapeHtml(q.help) + '</div>' : '') +
         '</div>';
       }
+      // endsSection: a rule closes the section above, so this question
+      // doesn't read as part of it.
+      const end = q.endsSection ? '<div class="psection-end"></div>' : '';
+      if (q.endsSection) sectionCond = null;
+      if (fbIsNameQ(q)) {
+        // Optional respondent name: one fill-in line, not a numbered question.
+        return end + '<div class="q qname"><div class="qlabel">' + escapeHtml(q.label) +
+          ': <span class="fillin long"></span></div>' +
+          (q.help ? '<div class="qhelp">' + escapeHtml(q.help) + '</div>' : '') + '</div>';
+      }
       const note = q.showIf && !sameCond(q.showIf, sectionCond)
         ? '<div class="qcond">(' + escapeHtml(condText(q.showIf).replace(/^a/, 'A')) + '.)</div>' : '';
-      return fbRenderPaperQuestion(q, numOf[q.id], note);
+      return end + fbRenderPaperQuestion(q, numOf[q.id], note);
     }).join('');
   }
 
@@ -11808,6 +11825,8 @@
       '.ps-note { font-weight: 600; font-size: 9pt; color: #342D25; }' +
       '.ps-help { font-size: 7.5pt; color: #6b6050; font-style: italic; margin-top: 1pt; }' +
       '.qcond { font-size: 7.5pt; color: #AA3B24; font-style: italic; margin-bottom: 2pt; }' +
+      '.psection-end { border-top: 1.5pt solid #AA3B24; margin: 10pt 0 8pt; }' +
+      '.qname .fillin.long { min-width: 200pt; }' +
       '.mxanchor { font-size: 7.5pt; color: #6b6050; margin: 1pt 0 2pt; }' +
       '.mxtable { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 2pt; table-layout: fixed; }' +
       '.mxtable th { background: #f7eed7; color: #342D25; font-weight: 800; padding: 2pt 2pt; border: 1pt solid #ddcca5; text-align: center; font-size: 7.5pt; line-height: 1.15; vertical-align: bottom; }' +
@@ -11870,6 +11889,8 @@
       '.ps-note { font-size: 12pt; }' +
       '.ps-help { font-size: 11pt; }' +
       '.qcond { font-size: 11pt; margin-bottom: 4pt; }' +
+      '.psection-end { border-top-width: 2pt; margin: 16pt 0 12pt; }' +
+      '.qname .fillin.long { min-width: 260pt; }' +
       '.mxanchor { font-size: 11pt; margin: 2pt 0 4pt; }' +
       '.mxtable { font-size: 11.5pt; margin-top: 4pt; }' +
       '.mxtable th { font-size: 11pt; padding: 4pt 2pt; }' +
@@ -12019,6 +12040,10 @@
       const values = pool.map(r => (r.answers || {})[qid]).filter(v => v !== undefined && v !== null && v !== '');
       const answered = values.length;
       const pctAnswered = N ? Math.round((answered / N) * 100) : 0;
+      if (fbIsNameQ(q)) {
+        return '<div class="fb-agg-q">' + escapeHtml(q.label) + '</div>' +
+          '<div class="fb-agg-empty">' + answered + ' of ' + N + ' gave a name.</div>';
+      }
       const head = '<div class="fb-agg-q">' + escapeHtml(q.label) +
                    '<span class="fb-agg-n">' + answered + '/' + N + ' answered</span></div>';
       if (q.type === 'matrix') return head + fbMatrixSummaryHtml(q, values);
@@ -12245,6 +12270,7 @@
             if (fbIsSection(q)) {
               return fbCondMet(q, ans) ? '<div class="fb-r-section">' + escapeHtml(q.label || '') + '</div>' : '';
             }
+            if (fbIsNameQ(q)) return ''; // already the card's name
             const v = ans[qid];
             if (v === undefined || v === null || v === '') return '';
             let display;
@@ -12324,6 +12350,12 @@
                      Hidden questions are never required and their answers
                      are cleared and never submitted. */
   function fbIsSection(q) { return !!q && q.type === 'section'; }
+  /* id "q_name": the respondent's optional name, asked as a question on
+     anonymous group forms (FB_GROUP_FORMS). It becomes Submitter Name, prints
+     as a fill-in line on paper, and summaries count it instead of listing it.
+     endsSection: true on any question draws a rule above it that closes the
+     section before it (online and on paper). */
+  function fbIsNameQ(q) { return !!q && q.id === 'q_name'; }
   function fbCondMet(q, answers) {
     const c = q && q.showIf;
     if (!c || !c.q) return true;
@@ -12359,7 +12391,8 @@
   // One question wrapped in its block. Conditional blocks start hidden;
   // pfWireShowIf decides on the first pass.
   function pfRenderBlock(q) {
-    return '<div class="pf-question' + (fbIsSection(q) ? ' pf-section' : '') + '" data-pf-block="' + escapeHtml(q.id || '') + '"' +
+    return (q.endsSection ? '<div class="pf-section-end" aria-hidden="true"></div>' : '') +
+      '<div class="pf-question' + (fbIsSection(q) ? ' pf-section' : '') + '" data-pf-block="' + escapeHtml(q.id || '') + '"' +
       (q.showIf ? ' style="display:none;"' : '') + '>' + pfRenderQuestion(q) + '</div>';
   }
 
@@ -12699,14 +12732,17 @@
           '</p>') +
       (form.description ? '<p class="pf-sub">' + escapeHtml(form.description) + '</p>' : '') +
       '<form id="pf-form" class="pf-card" autocomplete="off">' +
+        // Group forms are anonymous: no name or email up top. A template may
+        // ask for an optional name instead (q_name, see fbIsNameQ).
+        (group ? '' :
         '<div class="pf-question">' +
           '<label class="pf-q-label" for="pf-name">Your name<span class="pf-q-required">*</span></label>' +
           '<input type="text" id="pf-name" class="pf-input" required placeholder="First and last name" />' +
         '</div>' +
         '<div class="pf-question">' +
           '<label class="pf-q-label" for="pf-email">Your email<span class="pf-q-required">*</span></label>' +
-          '<input type="email" id="pf-email" class="pf-input" required placeholder="' + (group ? 'So we can follow up if helpful' : 'So your teacher can follow up if helpful') + '" />' +
-        '</div>' +
+          '<input type="email" id="pf-email" class="pf-input" required placeholder="So your teacher can follow up if helpful" />' +
+        '</div>') +
         tpl.questions.map(q => pfRenderBlock(q)).join('') +
         '<div class="pf-submit-row">' +
           '<button type="submit" class="pf-submit-btn" id="pf-submit">Submit feedback</button>' +
@@ -12737,15 +12773,21 @@
       e.preventDefault();
       const submitBtn = document.getElementById('pf-submit');
       const statusEl  = document.getElementById('pf-status');
-      const name  = (document.getElementById('pf-name').value  || '').trim();
-      const email = (document.getElementById('pf-email').value || '').trim();
-      if (!name) { statusEl.innerHTML = '<span class="pf-error">Please enter your name.</span>'; return; }
-      if (!email) { statusEl.innerHTML = '<span class="pf-error">Please enter your email.</span>'; return; }
-      // Lightweight email shape check — full validation happens via the input[type=email]
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        statusEl.innerHTML = '<span class="pf-error">Please enter a valid email.</span>'; return;
+      let name = '', email = '';
+      if (!group) {
+        name  = (document.getElementById('pf-name').value  || '').trim();
+        email = (document.getElementById('pf-email').value || '').trim();
+        if (!name) { statusEl.innerHTML = '<span class="pf-error">Please enter your name.</span>'; return; }
+        if (!email) { statusEl.innerHTML = '<span class="pf-error">Please enter your email.</span>'; return; }
+        // Lightweight email shape check — full validation happens via the input[type=email]
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          statusEl.innerHTML = '<span class="pf-error">Please enter a valid email.</span>'; return;
+        }
       }
       const { answers, firstMissing } = pfCollectAnswers(host, tpl.questions);
+      // Anonymous group form: the optional q_name answer (kept in Answers
+      // too) is the submitter name; no email is collected.
+      if (group) name = String(answers.q_name || '').trim() || 'Anonymous';
       if (firstMissing) {
         statusEl.innerHTML = '<span class="pf-error">Please answer: "' + escapeHtml(firstMissing.label) + '"</span>';
         return;
