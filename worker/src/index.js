@@ -1714,7 +1714,9 @@ function buildReportData({ form, formTitle, teacherName, className, templateName
   });
 
   const qList = Array.isArray(questions) && questions.length
-    ? questions.filter(q => q && q.type !== 'section')  // headings, no answers
+    // Sections are headings with no answers; q_name is a respondent's
+    // optional name and never goes to the model.
+    ? questions.filter(q => q && q.type !== 'section' && q.id !== 'q_name')
     : [...new Set(answers.flatMap(a => Object.keys(a)))].map(id => ({ id, label: id, type: 'unknown' }));
 
   const ratings = [], choices = [], dials = [];
@@ -1754,7 +1756,7 @@ function buildReportData({ form, formTitle, teacherName, className, templateName
   const respondents = answers.map((a, i) => {
     const out = {};
     for (const [k, v] of Object.entries(a)) {
-      if (v === '' || v == null) continue;
+      if (v === '' || v == null || k === 'q_name') continue;
       out[labelOf[k] || k] = v;
     }
     return { respondent: `Respondent ${i + 1}`, answers: out };
@@ -2992,10 +2994,17 @@ ${portalUrl}
    password-protected results page, and the wording avoids "your class". */
 function buildGroupResultsResponseEmail({ teacherName, formTitle, submitterName, submittedAt, resultsUrl }) {
   const submittedReadable = formatTimestamp(submittedAt);
-  const subject = `New response to "${formTitle}" from ${submitterName}`;
+  // Group forms are anonymous unless the respondent gave a name (q_name);
+  // the site stores "Anonymous" then. Older rows may be blank ("Someone").
+  const raw = String(submitterName || '').trim();
+  const anon = !raw || /^(anonymous|someone)$/i.test(raw);
+  const subject = anon
+    ? `New anonymous response to "${formTitle}"`
+    : `New response to "${formTitle}" from ${raw}`;
+  const who = anon ? 'Someone' : raw;
   const plain = `Hi ${teacherName},
 
-${submitterName} just submitted a response to the "${formTitle}" survey on ${submittedReadable}.
+${who} just submitted ${anon ? 'an anonymous' : 'a'} response to the "${formTitle}" survey on ${submittedReadable}.
 
 See every response and the summary on the results page (use the results password):
 ${resultsUrl}
@@ -3003,7 +3012,7 @@ ${resultsUrl}
 ABF Resources`;
   const html = brandShell(`
   <p>Hi <strong>${escapeHtml(teacherName)}</strong>,</p>
-  <p><strong>${escapeHtml(submitterName)}</strong> just submitted a response to the <strong>"${escapeHtml(formTitle)}"</strong> survey.</p>
+  <p>${anon ? 'Someone' : `<strong>${escapeHtml(who)}</strong>`} just submitted ${anon ? 'an anonymous' : 'a'} response to the <strong>"${escapeHtml(formTitle)}"</strong> survey.</p>
   <p style="background:#f7eed7;border-left:3px solid #524B30;padding:10px 14px;margin:14px 0;font-size:13px;color:#524B30;">Submitted ${escapeHtml(submittedReadable)}</p>
   <p style="margin-top:22px;">${ctaButton('See the results', resultsUrl)}</p>
   <p style="margin-top:14px;font-size:13px;color:#6b6050;">The results page asks for the results password. Its <strong>Summary</strong> view shows patterns across all responses, <strong>Individual</strong> shows each one, and you can export everything as a CSV.</p>`);

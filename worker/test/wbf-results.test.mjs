@@ -48,6 +48,7 @@ const tlAnswers = {
   tl_accessibility: { 'New believers': 'N/A or Unsure', 'Women with limited experience studying Scripture': '7',
     'Long-time believers with experience studying Scripture': '10' },
   tl_groups: ['New believers'],
+  q_name: 'Jane Doe',
 };
 const noAnswers = { q_table_leader: 'No', q_overall: '4', q_story: 'Psalm 23 carried me.' };
 
@@ -59,6 +60,15 @@ const g = cur.buildGroupResultsResponseEmail({ teacherName: 'Linsey Smoker', for
 ok(g.html.includes('https://www.abfresources.com/wbfresults') && g.plain.includes('/wbfresults'), 'WBF email links to /wbfresults');
 ok(!/—/.test(g.subject + g.plain + g.html.replace(/<[^>]+>/g, '')), 'WBF email has no em dashes');
 ok(!/your class|tab=feedback/i.test(g.plain + g.html), 'WBF email has no teacher-tab wording');
+ok(g.subject === 'New response to "WBF Collective: Fall 2026 Psalms Survey" from Jane Doe' &&
+  g.plain.includes('Jane Doe just submitted a response'), 'WBF email with a name names them');
+for (const nm of ['Anonymous', '', 'Someone']) {
+  const a = cur.buildGroupResultsResponseEmail({ teacherName: 'Linsey Smoker', formTitle: 'WBF Collective: Fall 2026 Psalms Survey',
+    submitterName: nm, submittedAt: '2026-12-01T15:00:00Z', resultsUrl: 'https://www.abfresources.com/wbfresults' });
+  ok(a.subject === 'New anonymous response to "WBF Collective: Fall 2026 Psalms Survey"' &&
+    a.plain.includes('Someone just submitted an anonymous response') && a.html.includes('Someone just submitted an anonymous response') &&
+    !/Anonymous just|from Anonymous|—/.test(a.subject + a.plain + a.html), `WBF email reads naturally for name "${nm}"`);
+}
 
 try {
   const src = execFileSync('git', ['show', `${BASELINE_COMMIT}:worker/src/index.js`],
@@ -83,6 +93,9 @@ ok(data.questions.find(q => q.id === 'q_helpful').rows.length === 4, 'report dat
 ok(data.respondents[0].answers[collective.questions.find(q => q.id === 'q_helpful').label]['Video teaching'] === '3',
   'matrix answers pass through to the model');
 ok(data.ratings.some(r => r.id === 'q_overall'), 'ratings still computed');
+ok(collective.questions.at(-1).id === 'q_name' && !collective.questions.at(-1).required && !collective.questions.at(-1).showIf,
+  'q_name is the last WBF question, optional, no showIf');
+ok(!data.questions.some(q => q.id === 'q_name') && !JSON.stringify(data).includes('Jane Doe'), 'q_name never reaches the report data');
 const email = cur.buildFeedbackReportEmail({ subject: 's', recipients: [{ name: 'Linsey Smoker', email: 'x@example.com' }],
   formTitle: 'x', data, aiHtml: '<p>ok</p>', portalUrl: 'https://www.abfresources.com/?tab=feedback' });
 ok(typeof email.html === 'string' && email.html.length > 200, 'report email renders with matrix/section data');
