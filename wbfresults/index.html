@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>WBF Fall 2026 Psalms Survey Results | LEFC|U</title>
+  <!-- abfresources.com/wbfresults (added 2026-11-30). Password-protected
+       results for the two WBF Fall 2026 Psalms surveys (Collective 53399,
+       Study the Word 29218). Data comes from the worker's
+       POST /api/survey/fbresults {group:'wbf', password}; the password is the
+       worker secret WBF_RESULTS_PASSWORD and is never stored by this page
+       (kept in memory only, so a reload asks again). A signed-in admin token
+       from this tab's session also works. -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --dark-brown: #342D25; --gold: #BCA944; --olive: #524B30; --terra: #AA3B24;
+      --steel: #3F5765; --light-gray: #E5E5E4; --white: #FFFFFF; --text: #2a2318;
+      --text-muted: #6b6050; --cream: #f7eed7; --cream-border: #ddcca5;
+      --radius: 10px; --shadow: 0 2px 12px rgba(52,45,37,.10);
+    }
+    html { font-size: 16px; }
+    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: var(--light-gray); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+    #pw-screen { position: fixed; inset: 0; background: var(--dark-brown); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 100; }
+    #pw-screen.hidden { display: none; }
+    .pw-card { background: var(--white); border-radius: var(--radius); padding: 32px 28px; max-width: 420px; width: 100%; box-shadow: var(--shadow); text-align: center; }
+    .pw-brand { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--terra); margin-bottom: 10px; }
+    .pw-brand span, .brand-stack .top span { color: var(--gold); padding: 0 1px; }
+    .pw-card h1 { color: var(--dark-brown); font-size: 1.3rem; margin-bottom: 6px; line-height: 1.25; }
+    .pw-card p { color: var(--text-muted); font-size: .9rem; margin-bottom: 18px; line-height: 1.45; }
+    .pw-input { width: 100%; padding: 12px 14px; border: 2px solid var(--cream-border); border-radius: 8px; font-family: inherit; font-size: 1rem; color: var(--text); text-align: center; }
+    .pw-input:focus { outline: none; border-color: var(--gold); }
+    .pw-btn { width: 100%; margin-top: 12px; padding: 12px 14px; background: var(--terra); color: var(--white); border: none; border-radius: 8px; font-family: inherit; font-size: .98rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+    .pw-btn:hover { background: #8a2f1c; }
+    .pw-btn:disabled { background: #c8b5a8; cursor: wait; }
+    .pw-error { color: var(--terra); font-size: .85rem; margin-top: 10px; min-height: 1em; }
+
+    header { background: var(--dark-brown); color: var(--white); padding: 18px 20px; border-bottom: 4px solid var(--gold); }
+    .header-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .brand-stack { line-height: 1.2; }
+    .brand-stack .top { font-weight: 800; letter-spacing: .03em; font-size: 1.05rem; }
+    .brand-stack .sub { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--cream); opacity: .85; margin-top: 3px; }
+    .header-right { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hdr-btn { background: transparent; border: 1px solid rgba(247,238,215,.45); color: var(--cream); padding: 7px 12px; border-radius: 6px; font-family: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .hdr-btn:hover { background: rgba(247,238,215,.12); }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+    .class-toggle { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .class-btn { flex: 1; min-width: 180px; background: var(--white); border: 2px solid var(--cream-border); border-radius: var(--radius); padding: 12px 16px; font-family: inherit; text-align: left; cursor: pointer; color: var(--dark-brown); }
+    .class-btn strong { display: block; font-size: 1.02rem; }
+    .class-btn span { font-size: .8rem; color: var(--text-muted); }
+    .class-btn.active { border-color: var(--terra); background: #fff7f2; box-shadow: var(--shadow); }
+
+    .topline { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .topcard { background: var(--white); border: 1px solid var(--cream-border); border-radius: var(--radius); padding: 12px 16px; flex: 1; min-width: 150px; box-shadow: var(--shadow); }
+    .topcard .label { color: var(--text-muted); font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+    .topcard .value { color: var(--dark-brown); font-size: 1.7rem; font-weight: 800; line-height: 1; }
+    .topcard .sub { color: var(--text-muted); font-size: .8rem; margin-top: 4px; }
+
+    .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--cream-border); margin-bottom: 16px; flex-wrap: wrap; align-items: flex-end; }
+    .tab-btn { background: transparent; border: none; padding: 11px 14px; font-family: inherit; font-size: .9rem; font-weight: 700; color: var(--text-muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+    .tab-btn:hover { color: var(--dark-brown); }
+    .tab-btn.active { color: var(--terra); border-bottom-color: var(--terra); }
+    .tabs .spacer { flex: 1; }
+    .csv-btn { background: transparent; border: 1.5px solid var(--steel); color: var(--steel); padding: 7px 12px; border-radius: 6px; font-family: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; margin-bottom: 6px; }
+    .csv-btn:hover { background: var(--steel); color: #fff; }
+
+    .section-band { margin: 26px 0 12px; padding: 10px 14px; background: var(--cream); border-left: 4px solid var(--terra); border-radius: 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .section-band h2 { color: var(--dark-brown); font-size: 1.08rem; font-weight: 900; }
+    .section-band .meta { color: var(--text-muted); font-size: .82rem; font-weight: 600; }
+
+    .card { background: var(--white); border: 1px solid var(--cream-border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; box-shadow: var(--shadow); }
+    .card h3 { color: var(--dark-brown); font-size: 1rem; font-weight: 800; line-height: 1.35; margin-bottom: 4px; }
+    .card .q-meta { color: var(--text-muted); font-size: .8rem; margin-bottom: 12px; }
+    .empty { color: var(--text-muted); font-size: .88rem; font-style: italic; }
+
+    .avg-pill { display: inline-block; background: var(--cream); color: var(--dark-brown); padding: 5px 12px; border-radius: 99px; font-weight: 800; font-size: 1rem; border: 1px solid var(--cream-border); margin-bottom: 10px; }
+    .avg-pill .n { font-size: .75rem; color: var(--text-muted); font-weight: 600; margin-left: 4px; }
+    .tally { display: flex; flex-direction: column; gap: 7px; }
+    .tally-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .88rem; color: var(--dark-brown); font-weight: 600; margin-bottom: 3px; line-height: 1.3; }
+    .tally-label .count { color: var(--terra); font-weight: 800; font-size: .84rem; white-space: nowrap; }
+    .tally-track { height: 11px; background: var(--light-gray); border-radius: 99px; overflow: hidden; }
+    .tally-fill { height: 100%; background: var(--terra); border-radius: 99px; }
+    .tally-fill.gold { background: var(--gold); }
+    .anchors { color: var(--text-muted); font-size: .78rem; margin-bottom: 8px; }
+
+    .mx-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table.mx { border-collapse: collapse; width: 100%; font-size: .82rem; min-width: 420px; }
+    table.mx th, table.mx td { border: 1px solid var(--cream-border); padding: 6px 6px; text-align: center; }
+    table.mx thead th { background: var(--cream); color: var(--dark-brown); font-weight: 800; font-size: .76rem; line-height: 1.2; vertical-align: bottom; }
+    table.mx th.row { text-align: left; font-weight: 600; color: var(--text); min-width: 10rem; background: #fff; }
+    table.mx td.avg { font-weight: 800; color: var(--terra); }
+    table.mx td.n { color: var(--text-muted); }
+
+    .answer-list { display: flex; flex-direction: column; gap: 9px; }
+    .answer { background: var(--cream); border-left: 3px solid var(--gold); padding: 9px 13px; border-radius: 6px; font-size: .93rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .answer .who { display: block; color: var(--text-muted); font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; white-space: normal; }
+
+    .resp { background: var(--white); border: 1px solid var(--cream-border); border-left: 4px solid var(--terra); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; box-shadow: var(--shadow); }
+    .resp-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .resp-name { font-weight: 800; color: var(--dark-brown); font-size: 1.02rem; }
+    .resp-when, .resp-email { color: var(--text-muted); font-size: .8rem; }
+    .resp-email a { color: var(--steel); }
+    .rq { font-size: .78rem; color: var(--text-muted); font-weight: 700; margin-top: 10px; line-height: 1.35; }
+    .ra { font-size: .92rem; color: var(--text); margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rchips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .rchip { background: var(--cream); border: 1px solid var(--cream-border); border-radius: 99px; padding: 2px 9px; font-size: .8rem; }
+    .rmx { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+    .rmx-row { display: flex; justify-content: space-between; gap: 10px; background: var(--cream); padding: 4px 8px; border-radius: 5px; font-size: .84rem; }
+    .rmx-row b { background: var(--gold); color: #fff; border-radius: 99px; padding: 0 9px; font-size: .78rem; white-space: nowrap; align-self: center; }
+    .rsec { margin-top: 14px; padding: 5px 9px; font-size: .82rem; font-weight: 900; color: var(--dark-brown); background: var(--cream); border-left: 3px solid var(--terra); border-radius: 4px; }
+    .status { color: var(--text-muted); font-size: .9rem; padding: 30px 0; text-align: center; }
+    @media (max-width: 560px) {
+      .card, .resp { padding: 14px 13px; }
+      .tab-btn { padding: 10px 10px; font-size: .84rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="pw-screen">
+    <form class="pw-card" id="pw-form" autocomplete="off">
+      <div class="pw-brand">LEFC<span>|</span>U &middot; WBF</div>
+      <h1>WBF Fall 2026 Psalms Survey Results</h1>
+      <p>Enter the results password to see the responses for both WBF classes.</p>
+      <input type="password" id="pw-input" class="pw-input" placeholder="Results password" autocomplete="current-password" autofocus />
+      <button type="submit" class="pw-btn" id="pw-btn">View results</button>
+      <div class="pw-error" id="pw-error" role="alert"></div>
+    </form>
+  </div>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand-stack">
+        <div class="top">LEFC<span>|</span>U &middot; WBF Survey Results</div>
+        <div class="sub">Fall 2026 Psalms Semester</div>
+      </div>
+      <div class="header-right">
+        <button type="button" class="hdr-btn" id="refresh-btn">Refresh</button>
+        <button type="button" class="hdr-btn" id="lock-btn">Lock</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app"><div class="status">Enter the password to load results.</div></main>
+
+  <script>
+  (function () {
+    var API_BASE = 'https://abf-email-worker.tdaly678.workers.dev/api';
+    var ADMIN_TOKEN_KEY = 'abf_sched_admin_token'; // same key the main site uses
+    var GROUP = 'wbf';
+    var CLASS_NAMES = { '53399': 'WBF Collective', '29218': 'Study the Word' };
+
+    var password = '';      // memory only
+    var data = null;        // { forms, responses }
+    var state = { formId: null, view: 'summary' };
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function isSection(q) { return q && q.type === 'section'; }
+    function isNumCol(c) { return /^-?\d+(\.\d+)?$/.test(String(c).trim()); }
+    function condMet(q, a) {
+      var c = q && q.showIf;
+      if (!c || !c.q) return true;
+      var v = (a || {})[c.q];
+      if (Array.isArray(v)) return v.map(String).indexOf(String(c.equals)) >= 0;
+      return v !== undefined && v !== null && v !== '' && String(v) === String(c.equals);
+    }
+    function isEmpty(v) {
+      return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) ||
+        (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+    }
+    function fmtDate(iso) {
+      if (!iso) return '';
+      var d = new Date(iso);
+      if (isNaN(d)) return iso;
+      return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    function className(f) { return CLASS_NAMES[String(f.slug)] || f.title; }
+
+    /* ── Load ───────────────────────────────────────────── */
+    async function load(pw) {
+      var headers = { 'Content-Type': 'application/json' };
+      var adm = '';
+      try { adm = sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch (e) {}
+      if (adm && !pw) headers.Authorization = 'Bearer ' + adm;
+      var r = await fetch(API_BASE + '/survey/fbresults', {
+        method: 'POST', headers: headers, body: JSON.stringify({ group: GROUP, password: pw || '' }),
+      });
+      if (r.status === 401) { var e = new Error('bad'); e.code = 401; throw e; }
+      if (r.status === 429) { var e2 = new Error('slow'); e2.code = 429; throw e2; }
+      if (!r.ok) { var e3 = new Error('API ' + r.status); e3.code = r.status; throw e3; }
+      var j = await r.json();
+      j.responses = (j.responses || []).map(function (x) {
+        var a = {};
+        try { a = JSON.parse(x.Answers || '{}') || {}; } catch (e) { a = {}; }
+        return { formId: x.formId, name: x['Submitter Name'] || '', email: x['Submitter Email'] || '',
+                 at: x['Submitted At'] || '', answers: a };
+      }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+      return j;
+    }
+
+    var pwScreen = document.getElementById('pw-screen');
+    var pwInput = document.getElementById('pw-input');
+    var pwBtn = document.getElementById('pw-btn');
+    var pwError = document.getElementById('pw-error');
+
+    document.getElementById('pw-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var v = pwInput.value;
+      if (!v) { pwError.textContent = 'Please enter the password.'; return; }
+      pwBtn.disabled = true; pwError.textContent = '';
+      try {
+        data = await load(v);
+        password = v;
+        pwInput.value = '';
+        pwScreen.classList.add('hidden');
+        if (!state.formId && data.forms.length) state.formId = data.forms[0].id;
+        render();
+      } catch (err) {
+        pwError.textContent = err.code === 401 ? 'Incorrect password. Please try again.'
+          : err.code === 429 ? 'Too many attempts. Please wait a few minutes and try again.'
+          : 'Could not load results. Please check your connection and try again.';
+      } finally { pwBtn.disabled = false; }
+    });
+
+    document.getElementById('refresh-btn').addEventListener('click', async function () {
+      if (!data) return;
+      var app = document.getElementById('app');
+      try { data = await load(password); render(); }
+      catch (err) { app.insertAdjacentHTML('afterbegin', '<div class="status">Could not refresh. Please try again.</div>'); }
+    });
+    document.getElementById('lock-btn').addEventListener('click', function () {
+      password = ''; data = null;
+      document.getElementById('app').innerHTML = '<div class="status">Locked.</div>';
+      pwScreen.classList.remove('hidden'); pwInput.focus();
+    });
+
+    // A signed-in admin (same tab) skips the password screen.
+    (async function tryAdmin() {
+      var adm = '';
+      try { adm = sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch (e) {}
+      if (!adm) return;
+      try {
+        data = await load('');
+        pwScreen.classList.add('hidden');
+        if (data.forms.length) state.formId = data.forms[0].id;
+        render();
+      } catch (e) { /* fall back to the password screen */ }
+    })();
+
+    /* ── Render ─────────────────────────────────────────── */
+    function render() {
+      var app = document.getElementById('app');
+      if (!data || !data.forms.length) { app.innerHTML = '<div class="status">No surveys found.</div>'; return; }
+      var form = data.forms.find(function (f) { return f.id === state.formId; }) || data.forms[0];
+      state.formId = form.id;
+      var qs = (form.template && form.template.questions) || [];
+      var resps = data.responses.filter(function (r) { return r.formId === form.id; });
+
+      var toggle = '<div class="class-toggle">' + data.forms.map(function (f) {
+        var n = data.responses.filter(function (r) { return r.formId === f.id; }).length;
+        return '<button type="button" class="class-btn' + (f.id === form.id ? ' active' : '') + '" data-form="' + esc(f.id) + '">' +
+          '<strong>' + esc(className(f)) + '</strong><span>' + n + ' response' + (n === 1 ? '' : 's') + ' &middot; code ' + esc(f.slug) + '</span></button>';
+      }).join('') + '</div>';
+
+      var tlQ = qs.find(function (q) { return q.id === 'q_table_leader'; });
+      var tlYes = tlQ ? resps.filter(function (r) { return r.answers.q_table_leader === 'Yes'; }).length : 0;
+      var ovQ = qs.find(function (q) { return q.id === 'q_overall'; });
+      var ovVals = resps.map(function (r) { return Number(r.answers.q_overall); }).filter(function (n) { return n > 0; });
+      var ovAvg = ovVals.length ? (ovVals.reduce(function (a, b) { return a + b; }, 0) / ovVals.length).toFixed(2) : '';
+      var top = '<div class="topline">' +
+        '<div class="topcard"><div class="label">Responses</div><div class="value">' + resps.length + '</div><div class="sub">' + esc(form.title) + '</div></div>' +
+        (tlQ ? '<div class="topcard"><div class="label">Table leaders</div><div class="value">' + tlYes + '</div><div class="sub">answered Yes</div></div>' : '') +
+        (ovQ ? '<div class="topcard"><div class="label">Overall experience</div><div class="value">' + (ovAvg || '-') + '</div><div class="sub">average out of ' + esc(ovQ.max || 5) + '</div></div>' : '') +
+      '</div>';
+
+      var hasSection = qs.some(isSection);
+      var tabs = '<div class="tabs">' +
+        tabBtn('summary', 'Summary') +
+        (hasSection ? tabBtn('section', 'Table leader section') : '') +
+        tabBtn('individual', 'Individual responses (' + resps.length + ')') +
+        '<span class="spacer"></span><button type="button" class="csv-btn" id="csv-btn">Export CSV</button></div>';
+      if (state.view === 'section' && !hasSection) state.view = 'summary';
+
+      var body;
+      if (!resps.length) body = '<div class="status">No responses yet for ' + esc(className(form)) + '.</div>';
+      else if (state.view === 'individual') body = renderIndividual(qs, resps);
+      else if (state.view === 'section') body = renderSummary(sectionQuestions(qs), resps);
+      else body = renderSummary(qs, resps);
+
+      app.innerHTML = toggle + top + tabs + body;
+      app.querySelectorAll('[data-form]').forEach(function (b) {
+        b.onclick = function () { state.formId = b.getAttribute('data-form'); render(); };
+      });
+      app.querySelectorAll('[data-view]').forEach(function (b) {
+        b.onclick = function () { state.view = b.getAttribute('data-view'); render(); };
+      });
+      document.getElementById('csv-btn').onclick = function () { exportCsv(form, qs, resps); };
+    }
+    function tabBtn(v, label) {
+      return '<button type="button" class="tab-btn' + (state.view === v ? ' active' : '') + '" data-view="' + v + '">' + esc(label) + '</button>';
+    }
+    // Questions from the first section heading on (the table leader section).
+    function sectionQuestions(qs) {
+      var i = qs.findIndex(isSection);
+      return i < 0 ? [] : qs.slice(i);
+    }
+
+    function renderSummary(qs, resps) {
+      return qs.map(function (q) {
+        var pool = q.showIf ? resps.filter(function (r) { return condMet(q, r.answers); }) : resps;
+        if (isSection(q)) {
+          return '<div class="section-band"><h2>' + esc(q.label) + '</h2>' +
+            (q.showIf ? '<span class="meta">' + pool.length + ' of ' + resps.length + ' respondents (answered ' + esc(q.showIf.equals) + ')</span>' : '') +
+            '</div>';
+        }
+        var vals = pool.map(function (r) { return { v: r.answers[q.id], r: r }; }).filter(function (x) { return !isEmpty(x.v); });
+        var meta = '<div class="q-meta">' + vals.length + ' of ' + pool.length + ' answered</div>';
+        return '<div class="card"><h3>' + esc(q.label) + '</h3>' + meta + summaryBody(q, vals, pool.length) + '</div>';
+      }).join('');
+    }
+
+    function tallyRows(entries, total, gold) {
+      return '<div class="tally">' + entries.map(function (e) {
+        var pct = total ? Math.round(e[1] / total * 100) : 0;
+        return '<div><div class="tally-label"><span>' + esc(e[0]) + '</span><span class="count">' + e[1] + ' &middot; ' + pct + '%</span></div>' +
+          '<div class="tally-track"><div class="tally-fill' + (gold ? ' gold' : '') + '" style="width:' + pct + '%"></div></div></div>';
+      }).join('') + '</div>';
+    }
+
+    function summaryBody(q, vals, poolN) {
+      if (!vals.length) return '<div class="empty">No answers yet.</div>';
+      if (q.type === 'rating') {
+        var min = q.min || 1, max = q.max || 5, nums = vals.map(function (x) { return Number(x.v); }).filter(function (n) { return !isNaN(n); });
+        var avg = nums.reduce(function (a, b) { return a + b; }, 0) / (nums.length || 1);
+        var entries = [];
+        for (var i = min; i <= max; i++) {
+          var lbl = String(i) + (i === min && q.minLabel ? ' (' + q.minLabel + ')' : '') + (i === max && q.maxLabel ? ' (' + q.maxLabel + ')' : '');
+          entries.push([lbl, nums.filter(function (n) { return n === i; }).length]);
+        }
+        return '<div class="avg-pill">Avg ' + avg.toFixed(2) + ' / ' + max + '<span class="n">n=' + nums.length + '</span></div>' + tallyRows(entries, nums.length, true);
+      }
+      if (q.type === 'single_choice' || q.type === 'choice') {
+        var opts = (q.options || []).slice();
+        vals.forEach(function (x) { if (opts.indexOf(x.v) < 0) opts.push(x.v); });
+        return tallyRows(opts.map(function (o) { return [o, vals.filter(function (x) { return x.v === o; }).length]; }), vals.length);
+      }
+      if (q.type === 'multi_select') {
+        var mopts = (q.options || []).slice();
+        vals.forEach(function (x) { (Array.isArray(x.v) ? x.v : [x.v]).forEach(function (o) { if (mopts.indexOf(o) < 0) mopts.push(o); }); });
+        var ranked = mopts.map(function (o) {
+          return [o, vals.filter(function (x) { return (Array.isArray(x.v) ? x.v : [x.v]).indexOf(o) >= 0; }).length];
+        }).sort(function (a, b) { return b[1] - a[1]; });
+        return '<div class="q-meta">Ranked by how many selected each option (% of those who answered).</div>' + tallyRows(ranked, vals.length);
+      }
+      if (q.type === 'matrix') return matrixSummary(q, vals.map(function (x) { return x.v; }));
+      // text answers
+      return '<div class="answer-list">' + vals.map(function (x) {
+        return '<div class="answer"><span class="who">' + esc(x.r.name || 'No name') + '</span>' + esc(String(x.v)) + '</div>';
+      }).join('') + '</div>';
+    }
+
+    function matrixSummary(q, objs) {
+      var cols = q.columns || [], nums = cols.filter(isNumCol);
+      var anchors = nums.length && (q.minLabel || q.maxLabel)
+        ? '<div class="anchors">' + (q.minLabel ? esc(nums[0] + ' = ' + q.minLabel) : '') +
+          (q.minLabel && q.maxLabel ? ' &nbsp;&middot;&nbsp; ' : '') +
+          (q.maxLabel ? esc(nums[nums.length - 1] + ' = ' + q.maxLabel) : '') + '</div>' : '';
+      var rows = (q.rows || []).map(function (row) {
+        var counts = {}, n = 0, sum = 0, nNum = 0;
+        cols.forEach(function (c) { counts[c] = 0; });
+        objs.forEach(function (o) {
+          var v = o && o[row];
+          if (v === undefined || v === null || v === '') return;
+          n++; if (counts[v] !== undefined) counts[v]++;
+          if (isNumCol(v)) { sum += Number(v); nNum++; }
+        });
+        return '<tr><th class="row">' + esc(row) + '</th>' + cols.map(function (c) {
+          var share = n ? counts[c] / n : 0;
+          return '<td style="background:rgba(188,169,68,' + (share * 0.85).toFixed(2) + ')">' + (counts[c] || '') + '</td>';
+        }).join('') + (nums.length ? '<td class="avg">' + (nNum ? (sum / nNum).toFixed(2) : '-') + '</td>' : '') + '<td class="n">' + n + '</td></tr>';
+      }).join('');
+      return anchors + '<div class="mx-wrap"><table class="mx"><thead><tr><th></th>' +
+        cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') +
+        (nums.length ? '<th>Avg</th>' : '') + '<th>n</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<div class="q-meta" style="margin-top:6px;margin-bottom:0;">Each cell is how many chose that answer for the row; darker means a bigger share.' +
+        (nums.length && nums.length < cols.length ? ' The average leaves out non-number answers.' : '') + '</div>';
+    }
+
+    function renderIndividual(qs, resps) {
+      return resps.map(function (r) {
+        var a = r.answers;
+        var inner = qs.map(function (q) {
+          if (isSection(q)) return condMet(q, a) ? '<div class="rsec">' + esc(q.label) + '</div>' : '';
+          var v = a[q.id];
+          if (isEmpty(v)) return '';
+          var disp;
+          if (q.type === 'matrix' && typeof v === 'object' && !Array.isArray(v)) {
+            disp = '<div class="rmx">' + (q.rows || []).filter(function (k) { return k in v; }).map(function (k) {
+              return '<div class="rmx-row"><span>' + esc(k) + '</span><b>' + esc(v[k]) + '</b></div>';
+            }).join('') + '</div>';
+          } else if (Array.isArray(v)) {
+            disp = '<div class="rchips">' + v.map(function (x) { return '<span class="rchip">' + esc(x) + '</span>'; }).join('') + '</div>';
+          } else {
+            disp = '<div class="ra">' + esc(String(v)) + '</div>';
+          }
+          return '<div class="rq">' + esc(q.label) + '</div>' + disp;
+        }).join('');
+        return '<div class="resp"><div class="resp-head"><div><div class="resp-name">' + esc(r.name || 'No name') + '</div>' +
+          (r.email ? '<div class="resp-email"><a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a></div>' : '') +
+          '</div><div class="resp-when">' + esc(fmtDate(r.at)) + '</div></div>' + inner + '</div>';
+      }).join('');
+    }
+
+    function exportCsv(form, qs, resps) {
+      var aq = qs.filter(function (q) { return !isSection(q); });
+      var headers = ['Class', 'Submitted At', 'Name', 'Email'];
+      aq.forEach(function (q) {
+        if (q.type === 'matrix') (q.rows || []).forEach(function (r) { headers.push(q.label + ': ' + r); });
+        else headers.push(q.label);
+      });
+      var rows = resps.slice().reverse().map(function (r) {
+        var out = [className(form), r.at, r.name, r.email];
+        aq.forEach(function (q) {
+          var v = r.answers[q.id];
+          if (q.type === 'matrix') {
+            (q.rows || []).forEach(function (row) { out.push(v && typeof v === 'object' && v[row] != null ? String(v[row]) : ''); });
+          } else if (v === undefined || v === null) out.push('');
+          else if (Array.isArray(v)) out.push(v.join('; '));
+          else if (typeof v === 'object') out.push(Object.keys(v).map(function (k) { return k + ': ' + v[k]; }).join('; '));
+          else out.push(String(v));
+        });
+        return out;
+      });
+      var csv = [headers].concat(rows).map(function (row) {
+        return row.map(function (c) {
+          var s = String(c == null ? '' : c);
+          if (/^[=+\-@]/.test(s)) s = "'" + s; // keep spreadsheets from running formulas
+          return /[,"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }).join(',');
+      }).join('\r\n');
+      var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      var slugName = className(form).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      link.download = (slugName.indexOf('wbf') === 0 ? '' : 'wbf-') + slugName + '-fall-2026-psalms-responses.csv';
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+  })();
+  </script>
+</body>
+</html>

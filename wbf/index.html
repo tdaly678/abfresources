@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>WBF Fall 2026 Psalms Semester Survey | LEFC|U</title>
+  <!-- abfresources.com/wbf (added 2026-11-30): chooser for the two WBF
+       Fall 2026 Psalms surveys. Each button opens that class's public form
+       (/?f=<slug>) and carries any query string along, like the stubs.
+       Per-class short links: /wbf/collective and /wbf/studytheword. -->
+  <style>
+    *,*::before,*::after{box-sizing:border-box;}
+    html,body{margin:0;min-height:100%;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;background:#f4ede2;color:#342D25;}
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem 1.25rem;}
+    .card{max-width:520px;width:100%;text-align:center;background:#fff;border-radius:14px;padding:2.2rem 1.6rem 1.8rem;box-shadow:0 2px 8px rgba(50,40,30,.06);border:1px solid #e6dccb;}
+    .brand{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#AA3B24;margin-bottom:.9rem;}
+    .brand span{color:#BCA944;padding:0 1px;}
+    h1{font-size:1.45rem;font-weight:800;line-height:1.25;margin:0 0 .6rem;}
+    p{font-size:.95rem;color:#6b6258;line-height:1.55;margin:0 0 1.4rem;}
+    .choices{display:flex;flex-direction:column;gap:.85rem;}
+    .choice{display:block;text-decoration:none;border-radius:12px;padding:1.15rem 1.2rem;color:#fff;font-weight:800;font-size:1.2rem;line-height:1.2;box-shadow:0 2px 6px rgba(50,40,30,.15);transition:transform .12s, box-shadow .12s;}
+    .choice small{display:block;font-weight:600;font-size:.82rem;opacity:.9;margin-top:.3rem;}
+    .choice:hover,.choice:focus-visible{transform:translateY(-2px);box-shadow:0 5px 12px rgba(50,40,30,.2);}
+    .choice:focus-visible{outline:3px solid #BCA944;outline-offset:3px;}
+    .choice.collective{background:#AA3B24;}
+    .choice.stw{background:#3F5765;}
+    .foot{font-size:.78rem;color:#8a7f72;margin:1.4rem 0 0;}
+  </style>
+</head>
+<body>
+  <div class="wrap"><main class="card">
+    <div class="brand">LEFC<span>|</span>U &middot; Women's Bible Fellowship</div>
+    <h1>WBF Fall 2026 Psalms Semester Survey</h1>
+    <p>Thank you for studying the Psalms with us this fall. Choose your class to open its short survey.</p>
+    <div class="choices">
+      <a class="choice collective" data-slug="53399" href="/?f=53399">WBF Collective<small>Open the Collective survey</small></a>
+      <a class="choice stw" data-slug="29218" href="/?f=29218">Study the Word<small>Open the Study the Word survey</small></a>
+    </div>
+    <p class="foot">Lancaster Evangelical Free Church &middot; abfresources.com/wbf</p>
+  </main></div>
+  <script>
+    // Carry any query string through to the form, like the short-link stubs.
+    (function () {
+      var extra = location.search.replace(/^\?/, '&');
+      if (!extra) return;
+      document.querySelectorAll('a[data-slug]').forEach(function (a) {
+        a.href = '/?f=' + a.getAttribute('data-slug') + extra;
+      });
+    })();
+  </script>
+</body>
+</html>
