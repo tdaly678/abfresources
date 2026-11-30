@@ -380,6 +380,538 @@
           "required": false
         }
       ]
+    },
+    {
+      "airtable_id": "rec1Lr76rjfRZoyMz",
+      "name": "WBF Collective Participant Survey (Fall 2026 Psalms)",
+      "description": "WBF Fall 2026 Psalms semester survey for the WBF Collective class, with a table leader section that appears only for table leaders.",
+      "active": false,
+      "question_count": 17,
+      "questions": [
+        {
+          "id": "q_table_leader",
+          "label": "Did you serve as a table leader this semester?",
+          "type": "single_choice",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "required": true,
+          "help": "If you answer Yes, a short set of table leader questions appears at the end."
+        },
+        {
+          "id": "q_overall",
+          "label": "How would you rate your overall experience with WBF this semester?",
+          "type": "rating",
+          "min": 1,
+          "max": 5,
+          "minLabel": "Poor",
+          "maxLabel": "Excellent",
+          "required": true
+        },
+        {
+          "id": "q_reading_plan",
+          "label": "Approximately how much of the Psalms reading plan were you able to complete?",
+          "type": "single_choice",
+          "options": [
+            "None",
+            "About 25%",
+            "About 50%",
+            "About 75%",
+            "All or nearly all"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_homework",
+          "label": "How consistently were you able to complete your weekly workbook homework?",
+          "type": "single_choice",
+          "options": [
+            "Never",
+            "Rarely",
+            "Sometimes",
+            "Usually",
+            "Always or almost always"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_challenge",
+          "label": "Compared to previous WBF studies, how challenging did you find the Psalms workbook homework?",
+          "type": "single_choice",
+          "options": [
+            "Much less challenging",
+            "Somewhat less challenging",
+            "About the same",
+            "Somewhat more challenging",
+            "Much more challenging",
+            "This was my first semester"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_helpful",
+          "label": "How helpful were the following in growing your understanding of Psalms?",
+          "type": "matrix",
+          "rows": [
+            "Workbook questions",
+            "Scripture reading plan",
+            "Video teaching",
+            "Small group discussion"
+          ],
+          "columns": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "required": true,
+          "minLabel": "Not at all helpful",
+          "maxLabel": "Extremely helpful"
+        },
+        {
+          "id": "q_aspects",
+          "label": "How did you feel about the following aspects of the Psalms Collective study?",
+          "type": "matrix",
+          "rows": [
+            "Length of the weekly video teaching",
+            "Amount of weekly workbook homework",
+            "Depth of the workbook content"
+          ],
+          "columns": [
+            "Too little",
+            "Somewhat too little",
+            "Just right",
+            "Somewhat too much",
+            "Too much"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_confidence",
+          "label": "How has studying Psalms affected your confidence in reading and studying Scripture on your own?",
+          "type": "rating",
+          "min": 1,
+          "max": 5,
+          "minLabel": "",
+          "maxLabel": "",
+          "required": true
+        },
+        {
+          "id": "q_next_semester",
+          "label": "Are you planning to join WBF next semester?",
+          "type": "single_choice",
+          "options": [
+            "Yes",
+            "No",
+            "Unsure"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_story",
+          "label": "As you reflect on this semester, can you share a story of how God has worked in your life through WBF or the study of Psalms?",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "tl_section",
+          "type": "section",
+          "label": "Table leaders only",
+          "help": "Additional questions for women who served as table leaders.",
+          "required": false,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_coach_frequency",
+          "label": "How often did you connect with your assigned coach for encouragement, guidance, or support this semester?",
+          "type": "single_choice",
+          "options": [
+            "Never",
+            "Once or twice",
+            "Occasionally",
+            "Regularly"
+          ],
+          "required": true,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_coach_helpful",
+          "label": "How helpful was having an assigned coach as you served as a table leader this semester?",
+          "type": "single_choice",
+          "options": [
+            "Not at all helpful",
+            "Slightly helpful",
+            "Moderately helpful",
+            "Very helpful",
+            "Extremely helpful",
+            "I did not utilize my coach"
+          ],
+          "required": true,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_table_aspects",
+          "label": "How would you rate the following aspects of your table this semester?",
+          "type": "matrix",
+          "rows": [
+            "Engagement with Scripture and workbook questions",
+            "Participation in discussion",
+            "Depth of discussion",
+            "Relationships and connection among women",
+            "Openness and willingness to share"
+          ],
+          "columns": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "required": true,
+          "minLabel": "Poor",
+          "maxLabel": "Excellent",
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_groups",
+          "label": "Which of the following groups of women were represented at your table this semester?",
+          "type": "multi_select",
+          "options": [
+            "New believers",
+            "Women with limited experience studying Scripture",
+            "Long-time believers with experience studying Scripture",
+            "Unsure"
+          ],
+          "help": "Select all that apply.",
+          "required": false,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_accessibility",
+          "label": "Based on your observations as a table leader, how accessible were the format and teaching of this semester's study for the following groups of women?",
+          "type": "matrix",
+          "rows": [
+            "New believers",
+            "Women with limited experience studying Scripture",
+            "Long-time believers with experience studying Scripture"
+          ],
+          "columns": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "N/A or Unsure"
+          ],
+          "required": true,
+          "minLabel": "Not at all accessible",
+          "maxLabel": "Extremely accessible",
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_anything_else",
+          "label": "Anything else you would like to share?",
+          "type": "long_text",
+          "required": false,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        }
+      ]
+    },
+    {
+      "airtable_id": "recfZ3wql9RTkMX4f",
+      "name": "WBF Study the Word Participant Survey (Fall 2026 Psalms)",
+      "description": "WBF Fall 2026 Psalms semester survey for the Study the Word class, with a table leader section that appears only for table leaders.",
+      "active": false,
+      "question_count": 17,
+      "questions": [
+        {
+          "id": "q_table_leader",
+          "label": "Did you serve as a table leader this semester?",
+          "type": "single_choice",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "required": true,
+          "help": "If you answer Yes, a short set of table leader questions appears at the end."
+        },
+        {
+          "id": "q_overall",
+          "label": "How would you rate your overall experience with WBF this semester?",
+          "type": "rating",
+          "min": 1,
+          "max": 5,
+          "minLabel": "Poor",
+          "maxLabel": "Excellent",
+          "required": true
+        },
+        {
+          "id": "q_reading_plan",
+          "label": "Approximately how much of the Psalms reading plan were you able to complete?",
+          "type": "single_choice",
+          "options": [
+            "None",
+            "About 25%",
+            "About 50%",
+            "About 75%",
+            "All or nearly all"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_homework",
+          "label": "How consistently were you able to complete your weekly workbook homework?",
+          "type": "single_choice",
+          "options": [
+            "Never",
+            "Rarely",
+            "Sometimes",
+            "Usually",
+            "Always or almost always"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_challenge",
+          "label": "Compared to previous WBF studies, how challenging did you find the Psalms workbook homework?",
+          "type": "single_choice",
+          "options": [
+            "Much less challenging",
+            "Somewhat less challenging",
+            "About the same",
+            "Somewhat more challenging",
+            "Much more challenging",
+            "This was my first semester"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_helpful",
+          "label": "How helpful were the following in growing your understanding of Psalms?",
+          "type": "matrix",
+          "rows": [
+            "Workbook questions",
+            "Scripture reading plan",
+            "Live teaching",
+            "Small group discussion",
+            "Large group discussion"
+          ],
+          "columns": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "required": true,
+          "minLabel": "Not at all helpful",
+          "maxLabel": "Extremely helpful"
+        },
+        {
+          "id": "q_time",
+          "label": "How did you feel about the amount of time allotted to each of the following?",
+          "type": "matrix",
+          "rows": [
+            "Small group table time",
+            "Large group discussion",
+            "Live teaching"
+          ],
+          "columns": [
+            "Much too short",
+            "Somewhat too short",
+            "Just right",
+            "Somewhat too long",
+            "Much too long"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_confidence",
+          "label": "How has studying Psalms affected your confidence in reading and studying Scripture on your own?",
+          "type": "single_choice",
+          "options": [
+            "Significantly decreased",
+            "Somewhat decreased",
+            "Remained the same",
+            "Somewhat increased",
+            "Significantly increased"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_next_semester",
+          "label": "Are you planning to join WBF next semester?",
+          "type": "single_choice",
+          "options": [
+            "Yes",
+            "No",
+            "Unsure"
+          ],
+          "required": true
+        },
+        {
+          "id": "q_story",
+          "label": "As you reflect on this semester, can you share a story of how God has worked in your life through WBF or the study of Psalms?",
+          "type": "long_text",
+          "required": false
+        },
+        {
+          "id": "tl_section",
+          "type": "section",
+          "label": "Table leaders only",
+          "help": "Additional questions for women who served as table leaders.",
+          "required": false,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_coach_frequency",
+          "label": "How often did you connect with your assigned coach for encouragement, guidance, or support this semester?",
+          "type": "single_choice",
+          "options": [
+            "Never",
+            "Once or twice",
+            "Occasionally",
+            "Regularly"
+          ],
+          "required": true,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_coach_helpful",
+          "label": "How helpful was having an assigned coach as you served as a table leader this semester?",
+          "type": "single_choice",
+          "options": [
+            "Not at all helpful",
+            "Slightly helpful",
+            "Moderately helpful",
+            "Very helpful",
+            "Extremely helpful",
+            "I did not utilize my coach"
+          ],
+          "required": true,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_table_aspects",
+          "label": "How would you rate the following aspects of your table this semester?",
+          "type": "matrix",
+          "rows": [
+            "Engagement with Scripture and workbook questions",
+            "Participation in discussion",
+            "Depth of discussion",
+            "Relationships and connection among women",
+            "Openness and willingness to share"
+          ],
+          "columns": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "required": true,
+          "minLabel": "Poor",
+          "maxLabel": "Excellent",
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_groups",
+          "label": "Which of the following groups of women were represented at your table this semester?",
+          "type": "multi_select",
+          "options": [
+            "New believers",
+            "Women with limited experience studying Scripture",
+            "Long-time believers with experience studying Scripture",
+            "Unsure"
+          ],
+          "help": "Select all that apply.",
+          "required": false,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_accessibility",
+          "label": "Based on your observations as a table leader, how accessible were the format and teaching of this semester's study for the following groups of women?",
+          "type": "matrix",
+          "rows": [
+            "New believers",
+            "Women with limited experience studying Scripture",
+            "Long-time believers with experience studying Scripture"
+          ],
+          "columns": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "N/A or Unsure"
+          ],
+          "required": true,
+          "minLabel": "Not at all accessible",
+          "maxLabel": "Extremely accessible",
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        },
+        {
+          "id": "tl_anything_else",
+          "label": "Anything else you would like to share?",
+          "type": "long_text",
+          "required": false,
+          "showIf": {
+            "q": "q_table_leader",
+            "equals": "Yes"
+          }
+        }
+      ]
     }
   ]
 }

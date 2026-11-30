@@ -41,6 +41,19 @@ The renderer is `pfRenderQuestion` in `index.html`. To add a new template that u
 | `text` (default) | Short answer. | string |
 | `long_text` (or `textarea`) | Multi-line answer. | string |
 | `date` | HTML date input. | ISO date string |
+| `section` | Display-only heading (`label`, optional `help`). Never answered, never numbered, not counted in "N questions". Added 2026-11-30. | nothing |
+| `matrix` | `rows[]` x `columns[]`, one pick per row. Numeric columns (e.g. `"1"`..`"10"`) may carry `minLabel` / `maxLabel` anchors; text columns (e.g. `"N/A or Unsure"`, `"Just right"`) work too and may be mixed with numbers. Required means every row answered. Phones: each row stacks with its choices as buttons (1-10 wraps to two rows of five, a text column like N/A gets its own line). Added 2026-11-30. | object `{row: column}` |
+
+**Rating labels:** a `rating` with no `minLabel` / `maxLabel` key still falls back to "Lower" / "Higher"; a label set to `""` is simply left off (no empty chip), and with both empty no anchor row renders.
+
+### Conditional questions: `showIf`
+
+Any question or section may carry `"showIf": {"q": "<question id>", "equals": "<value>"}` (added 2026-11-30 for WBF). Matching is a string compare, or "includes" when the controlling answer is a multi_select array.
+
+- **Online form:** the block is hidden until the condition holds (`pfWireShowIf`). Hidden blocks have their controls disabled, so they are never required, and when an answer flips (Yes to No) their answers are cleared on the spot. `pfCollectAnswers` also skips hidden questions, so their answers are never submitted.
+- **Dashboard / results:** a showIf question's "answered" count is out of the respondents who met the condition; a section shows "N of M respondents".
+- **Paper:** paper can't hide anything, so the section heading prints the instruction, e.g. "Table leaders only: answer this section only if you answered Yes to question 1." A showIf question with no matching section heading prints its own "(Answer only if ...)" line. Templates containing a matrix print single column, so the compact sheet may run to 2 pages.
+- **Worker:** `buildReportData` drops sections and passes `rows`, `columns`, `showIf` to the model; matrix answers go through as objects. No other report change.
 
 ---
 
@@ -55,7 +68,7 @@ The renderer is `pfRenderQuestion` in `index.html`. To add a new template that u
 
 ## Browse Templates feature
 
-Subnav button **Browse Templates** (visible to *everyone*, signed in or not). Lists every active template with name, description, question count, estimated time, and a chip summary of question types. **Preview button** opens a fullscreen rendered preview using the same `#public-feedback` overlay real respondents see — same styling, name/email/Submit disabled. Esc or "Close preview" returns to the portal. **Download printable PDF button** opens a print-formatted single-page LEFC|U-branded PDF.
+Subnav button **Browse Templates** (visible to *everyone*, signed in or not). Lists every **Active** template (inactive ones, like the WBF pair, stay out of the list but their forms still load by link, since the public form looks templates up by id) with name, description, question count, estimated time, and a chip summary of question types. **Preview button** opens a fullscreen rendered preview using the same `#public-feedback` overlay real respondents see — same styling, name/email/Submit disabled. Esc or "Close preview" returns to the portal. **Download printable PDF button** opens a print-formatted single-page LEFC|U-branded PDF.
 
 ---
 
@@ -81,6 +94,26 @@ Every template card and every open/my-survey card has a "Download printable PDF"
 - Survey-specific PDFs include the form's unique 5-digit code + QR pointing to the digital fill-out URL — groundwork for the future scan-and-link workflow
 - Template-only PDFs leave the code area blank for the teacher to write in
 - **Large print (2 pages)** — a second button next to each "Download printable PDF" (template cards, open/my-survey cards, and the template preview banner). Added Oct 2026 after Agape feedback that the compact sheet was hard to read. `openFbPrintView({ …, largePrint: true })` appends `fbLargePrintCss()` overrides: ~12.5pt body / 12pt labels, line-height ~1.45, 0.6" margins, bigger rating circles and checkboxes, taller write-in lines, never two-column. Class Standard (10 Q) and Topical (11 Q) land on 2 pages; Series (17 Q) runs to 3. Re-measured 2026-11-24 after adding `q_anything_else` (headless Chromium, Letter): the compact sheet is still 1 page for all three. The compact one-page sheet stays the default.
+
+---
+
+## WBF Fall 2026 Psalms surveys (added 2026-11-30)
+
+Two surveys for Linsey Smoker (Women's Bible Fellowship), one per class, built on the section / matrix / showIf types above. Created in Airtable by Albert via the admin proxy; source doc and IDs live outside the repo in `~/Projects/abfresources-audit/wbf/`.
+
+| Class | Form | Slug | Template (Active=false) |
+|---|---|---|---|
+| WBF Collective | `reco1u2LjJF3Du3gU` | 53399 | `rec1Lr76rjfRZoyMz` |
+| Study the Word | `rec5cxS2lAq1y2KPO` | 29218 | `recfZ3wql9RTkMX4f` |
+
+- Teacher record "Linsey Smoker" `recsg5wlswMWjeNbh` is Active=false, so she is in no teacher picker, roster or scheduling list. The forms are unlisted from Open Surveys via `FB_UNLISTED_SLUGS` in index.html.
+- The first question, "Did you serve as a table leader this semester?", controls the "Table leaders only" section (`showIf` on the section and each of its questions).
+- **Links:** `abfresources.com/wbf` (chooser page, `wbf/index.html`), `/wbf/collective`, `/wbf/studytheword`, `/53399`, `/29218` (real stub folders, query string carried through). No `_redirects` rules: these are real directories, and Workers Assets already sends `/wbf` to `/wbf/`.
+- **Results:** `abfresources.com/wbfresults` (password page). It calls `POST /api/survey/fbresults {group:'wbf', password}` on the worker, which checks sha256 of the password against sha256 of the worker secret `WBF_RESULTS_PASSWORD` (or accepts an admin Bearer token), is rate-limited like `/api/survey/results`, and returns only the two forms (title, slug, template questions) and their responses (Submitter Name, Submitter Email, Submitted At, Answers), minus "Test - Automation" rows. The group config is `FB_RESULTS_GROUPS` in `worker/src/api.js`; another group is one more entry plus its own secret.
+- **Notifications:** Flow D emails Linsey per response with a link to `/wbfresults` (`buildGroupResultsResponseEmail`) instead of the Feedback tab, which she can't sign in to.
+- **No AI report yet:** both forms have a blank `Closes At` on purpose, so flow G never auto-sends. Setting a close date after `REPORT_AUTO_SEND_CUTOFF` would make it eligible; the report would then email Linsey with the generic ABF teacher wording.
+- **Paper + QR:** compact (2 pages each) and large print (4 pages each) PDFs, QR codes and a flyer were generated from the real print view into the audit folder, not the repo.
+- Checks: `node worker/test/wbf-results.test.mjs`.
 
 ---
 
@@ -121,7 +154,7 @@ These should be gathered through other channels (peer review, teacher self-refle
 feedback/
 ├── README.md                                        — this file
 ├── REPORT_DESIGN.md                                 — full design spec for Phase 2 AI-synthesized reports
-├── templates_export.json                            — canonical question JSON for all 3 active templates
+├── templates_export.json                            — canonical question JSON: the 3 active templates + the 2 inactive WBF ones (seed keeps them Active=false)
 ├── seed_templates.py                                — idempotent re-seed script (reads templates_export.json)
 ├── mockup_class_standard_report.html                — Phase 2 visual mockup (Standard template, sample data)
 └── mockup_series_baileys_rich_towards_god.html      — Phase 2 visual mockup (Series template, real Baileys data)
