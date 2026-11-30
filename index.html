@@ -2480,6 +2480,25 @@
       padding-bottom: .35rem; border-bottom: 1px solid var(--cream-border);
     }
     .fb-agg-n { font-size: .7rem; color: var(--text-muted); font-weight: 600; }
+    /* Section heading + matrix table (added 2026-11-30) */
+    .fb-agg-section {
+      font-size: .95rem; font-weight: 900; color: var(--dark-brown);
+      background: var(--cream); border-left: 4px solid var(--terra); border-radius: 6px;
+      padding: .5rem .75rem; display: flex; justify-content: space-between; align-items: baseline; gap: .5rem;
+    }
+    .fb-agg-mx-anchor { font-size: .74rem; color: var(--text-muted); margin-top: .3rem; }
+    .fb-agg-mx-wrap { overflow-x: auto; margin-top: .35rem; }
+    .fb-agg-mx { border-collapse: collapse; font-size: .75rem; width: 100%; }
+    .fb-agg-mx th, .fb-agg-mx td { border: 1px solid var(--cream-border); padding: .25rem .35rem; text-align: center; }
+    .fb-agg-mx thead th { background: var(--cream); font-weight: 800; color: var(--dark-brown); font-size: .7rem; }
+    .fb-agg-mx th.fb-agg-mx-row { text-align: left; font-weight: 600; color: var(--text); min-width: 9rem; }
+    .fb-agg-mx td.fb-agg-mx-avg { font-weight: 800; color: var(--terra); }
+    .fb-agg-mx td.fb-agg-mx-n { color: var(--text-muted); }
+    .fb-response-card .fb-r-section {
+      margin-top: .7rem; padding: .3rem .5rem; font-size: .78rem; font-weight: 900; color: var(--dark-brown);
+      background: var(--cream); border-left: 3px solid var(--terra); border-radius: 4px;
+    }
+    .fb-response-card .fb-r-mxval { background: var(--gold); color: #fff; }
     .fb-agg-mean {
       font-size: .8rem; color: var(--text); margin: .35rem 0 .25rem;
     }
@@ -2962,6 +2981,63 @@
       #public-feedback .pf-pm-item { grid-template-columns: 1fr; gap: .4rem; }
       #public-feedback .pf-pm-row { justify-content: stretch; }
       #public-feedback .pf-pm-btn { flex: 1; }
+    }
+
+    /* ─── Section headings (type "section") ───────────────── */
+    #public-feedback .pf-question.pf-section {
+      border-bottom: none; padding: .9rem 1.1rem; margin-top: .4rem;
+      background: #f7eed7; border-left: 4px solid var(--terra); border-radius: 8px;
+    }
+    #public-feedback .pf-section-title {
+      font-weight: 900; font-size: 1.05rem; color: var(--dark-brown); line-height: 1.3;
+    }
+    #public-feedback .pf-section-help {
+      font-size: .82rem; color: var(--text-muted); margin-top: .25rem; line-height: 1.5;
+    }
+
+    /* ─── Matrix (rows x columns) ─────────────────────────── */
+    #public-feedback .pf-mx-grid {
+      display: flex; flex-direction: column; gap: .55rem;
+      border: 1.5px solid var(--pf-field-border); border-radius: 10px;
+      padding: .55rem; background: #fdfaf3; box-shadow: var(--pf-field-shadow);
+    }
+    #public-feedback .pf-mx-item {
+      padding: .6rem .75rem; background: #fff;
+      border: 1px solid var(--cream-border); border-radius: 8px;
+    }
+    #public-feedback .pf-mx-label {
+      display: block; font-size: .9rem; color: var(--dark-brown); font-weight: 700;
+      margin-bottom: .45rem; line-height: 1.4;
+    }
+    #public-feedback .pf-mx-row { display: flex; flex-wrap: wrap; gap: .3rem; }
+    #public-feedback .pf-mx-btn {
+      flex: 1 1 0; min-width: 2.2rem; padding: .55rem .3rem;
+      background: var(--pf-field-bg); border: 1.5px solid var(--pf-field-border);
+      border-radius: 8px; cursor: pointer; transition: all .12s;
+      font-family: inherit; font-size: .92rem; font-weight: 800; color: var(--dark-brown);
+      line-height: 1.25; box-shadow: var(--pf-button-shadow);
+    }
+    #public-feedback .pf-mx-btn.txt { font-size: .8rem; font-weight: 700; padding: .55rem .5rem; }
+    #public-feedback .pf-mx-grid.mixed .pf-mx-btn.txt { flex-basis: 100%; }
+    #public-feedback .pf-mx-grid.all-txt .pf-mx-row {
+      display: grid; grid-template-columns: repeat(var(--mx-cols, 5), minmax(0, 1fr));
+    }
+    #public-feedback .pf-mx-btn:hover { border-color: var(--gold); }
+    #public-feedback .pf-mx-btn.selected {
+      background: var(--gold); border-color: var(--gold); color: #fff;
+      box-shadow: 0 2px 5px rgba(196,158,84,.4);
+    }
+    #public-feedback .pf-mx-btn:disabled { cursor: default; }
+    @media (max-width: 560px) {
+      #public-feedback .pf-mx-grid { padding: .4rem; gap: .45rem; }
+      #public-feedback .pf-mx-item { padding: .55rem .55rem; }
+      /* Text scales stack one choice per line on phones. */
+      #public-feedback .pf-mx-grid.all-txt .pf-mx-row { grid-template-columns: 1fr; }
+      #public-feedback .pf-mx-grid.all-txt .pf-mx-btn { text-align: left; padding: .6rem .8rem; }
+      /* 1-10 scales wrap to two rows of five big targets. */
+      #public-feedback .pf-mx-grid.wide-num .pf-mx-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      #public-feedback .pf-mx-grid.wide-num .pf-mx-btn.txt { grid-column: 1 / -1; }
+      #public-feedback .pf-mx-btn { min-width: 0; }
     }
 
     /* ─── Key Announcements (home) ──────────────────────────────── */
@@ -11042,6 +11118,9 @@
        2) The public form view at /?f=<slug> — no password, fill it out
           and submit. (404.html maps /<slug> → /?f=<slug> for short URLs.)
   ════════════════════════════════════════════════════════════ */
+  // Surveys that work by link but are not listed under Open Surveys.
+  // WBF Fall 2026 Psalms (Collective, Study the Word): see feedback/README.md.
+  const FB_UNLISTED_SLUGS = ['53399', '29218'];
   function fbStatusOf(form) {
     const now = new Date();
     const opens  = form.opensAt  ? new Date(form.opensAt)  : null;
@@ -11090,7 +11169,9 @@
       });
       return;
     }
-    const open = DataStore.listOpenFeedbackForms();
+    // Unlisted surveys (e.g. WBF, shared via abfresources.com/wbf) still work
+    // by link but stay out of the ABF Open Surveys list.
+    const open = DataStore.listOpenFeedbackForms().filter(f => !FB_UNLISTED_SLUGS.includes(String(f.slug)));
     if (!open.length) {
       host.innerHTML = '<div class="fb-empty">No open surveys right now. Check back later, or — if you\'re a teacher — create one from the <strong>Create Survey</strong> tab.</div>';
       return;
@@ -11316,6 +11397,8 @@
       if (q.type === 'long_text' || q.type === 'textarea') sec += 35;
       else if (q.type === 'text') sec += 22;
       else if (q.type === 'plus_minus') sec += 8 * Math.max(1, (q.components || []).length);
+      else if (q.type === 'matrix') sec += 6 * Math.max(1, (q.rows || []).length);
+      else if (q.type === 'section') sec += 0;
       else if (q.type === 'multi_select') sec += 14;
       else if (q.type === 'rating' && (q.max || 5) > 5) sec += 10;
       else sec += 8;
@@ -11338,11 +11421,11 @@
       '</div>' +
       '<div class="fb-tpl-grid">' +
       tpls.map(t => {
-        const qCount = (t.questions || []).length;
+        const qCount = fbAnswerable(t.questions).length;
         const est = fbEstimateMinutes(t.questions);
         // Lightweight summary of question types for the card
         const typeCounts = {};
-        (t.questions || []).forEach(q => { typeCounts[q.type || 'text'] = (typeCounts[q.type || 'text'] || 0) + 1; });
+        fbAnswerable(t.questions).forEach(q => { typeCounts[q.type || 'text'] = (typeCounts[q.type || 'text'] || 0) + 1; });
         const typeChips = Object.entries(typeCounts)
           .sort((a, b) => b[1] - a[1])
           .map(([k, v]) => '<span class="fb-tpl-typechip">' + v + ' ' + escapeHtml(fbTypeLabel(k)) + '</span>')
@@ -11381,6 +11464,7 @@
       choice:        'choice',
       multi_select:  'multi-select',
       plus_minus:    'component dial',
+      matrix:        'grid',
       long_text:     'long answer',
       textarea:      'long answer',
       text:          'short answer',
@@ -11410,7 +11494,7 @@
       '<h1>' + escapeHtml(tpl.name) + '</h1>' +
       (tpl.description ? '<p class="pf-sub">' + escapeHtml(tpl.description) + '</p>' : '') +
       '<p class="pf-sub" style="font-style:italic;">This is a preview. ' +
-        tpl.questions.length + ' question' + (tpl.questions.length === 1 ? '' : 's') +
+        fbAnswerable(tpl.questions).length + ' question' + (fbAnswerable(tpl.questions).length === 1 ? '' : 's') +
         ' · No data is saved.</p>' +
       '<form class="pf-card" autocomplete="off" onsubmit="return false;">' +
         '<div class="pf-question">' +
@@ -11421,7 +11505,7 @@
           '<label class="pf-q-label">Your email<span class="pf-q-required">*</span></label>' +
           '<input type="email" class="pf-input" placeholder="So your teacher can follow up if helpful" disabled />' +
         '</div>' +
-        tpl.questions.map(q => '<div class="pf-question">' + pfRenderQuestion(q) + '</div>').join('') +
+        tpl.questions.map(q => pfRenderBlock(q)).join('') +
         '<div class="pf-submit-row">' +
           '<button type="button" class="pf-submit-btn" disabled>Submit feedback</button>' +
           '<span class="pf-status">Preview only — Submit is disabled.</span>' +
@@ -11430,6 +11514,7 @@
 
     host.innerHTML = banner + formHtml;
     pfWireRatingButtons(host); // Buttons still feel interactive in preview — they just don't submit
+    pfWireShowIf(host, tpl.questions);
     pf.style.display = '';
     pf.classList.add('pf-previewing');
     document.body.style.overflow = 'hidden';
@@ -11485,9 +11570,12 @@
     const qrSrc      = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=' + encodeURIComponent(qrTarget);
     const largePrint = !!opts.largePrint;
     // Large print is always single-column and flows onto a second page.
-    const useTwoCol  = !largePrint && tpl.questions.length > 11;
+    // Matrix tables need the full page width, so templates with a matrix
+    // stay single column (compact sheet may then run to a second page).
+    const hasMatrix  = tpl.questions.some(q => q.type === 'matrix');
+    const useTwoCol  = !largePrint && !hasMatrix && fbAnswerable(tpl.questions).length > 11;
 
-    const body = tpl.questions.map((q, i) => fbRenderPaperQuestion(q, i + 1)).join('');
+    const body = fbRenderPaperBody(tpl.questions);
 
     const html =
       '<!doctype html><html lang="en"><head><meta charset="utf-8" />' +
@@ -11532,10 +11620,61 @@
     w.document.close();
   }
 
-  function fbRenderPaperQuestion(q, n) {
+  /* Paper can't hide anything, so showIf questions print with a plain
+     instruction instead: once on the section heading that carries the same
+     condition, or on the question itself when there is no such heading.
+     Sections are headings, never numbered. */
+  function fbRenderPaperBody(questions) {
+    const numOf = {};
+    let n = 0;
+    (questions || []).forEach(q => { if (!fbIsSection(q)) numOf[q.id] = ++n; });
+    const condText = c => 'answer only if you answered ' + (c.equals) +
+      (numOf[c.q] ? ' to question ' + numOf[c.q] : ' to the earlier question');
+    const sameCond = (a, b) => !!a && !!b && a.q === b.q && String(a.equals) === String(b.equals);
+    let sectionCond = null;
+    return (questions || []).map(q => {
+      if (fbIsSection(q)) {
+        sectionCond = q.showIf || null;
+        const lbl = q.label || '';
+        // e.g. "Table leaders only: answer this section only if you answered Yes to question 1."
+        return '<div class="psection">' +
+          '<div class="ps-title">' + escapeHtml(lbl) +
+            (q.showIf ? '<span class="ps-note">' + (lbl ? ': ' : '') +
+              escapeHtml(condText(q.showIf).replace(/^answer only/, lbl ? 'answer this section only' : 'Answer this section only')) + '.</span>' : '') +
+          '</div>' +
+          (q.help ? '<div class="ps-help">' + escapeHtml(q.help) + '</div>' : '') +
+        '</div>';
+      }
+      const note = q.showIf && !sameCond(q.showIf, sectionCond)
+        ? '<div class="qcond">(' + escapeHtml(condText(q.showIf).replace(/^a/, 'A')) + '.)</div>' : '';
+      return fbRenderPaperQuestion(q, numOf[q.id], note);
+    }).join('');
+  }
+
+  function fbRenderPaperQuestion(q, n, condNote) {
     const labelHtml = '<div class="qlabel"><span class="qnum">' + n + '.</span> ' + escapeHtml(q.label) +
-      (q.required ? ' <span class="req">*</span>' : '') + '</div>';
+      (q.required ? ' <span class="req">*</span>' : '') + '</div>' + (condNote || '');
     const helpHtml = q.help ? '<div class="qhelp">' + escapeHtml(q.help) + '</div>' : '';
+    if (q.type === 'matrix') {
+      const cols = q.columns || [];
+      const nums = cols.filter(fbIsNumCol);
+      const anchor = nums.length && (q.minLabel || q.maxLabel)
+        ? '<div class="mxanchor">' +
+            (q.minLabel ? escapeHtml(nums[0] + ' = ' + q.minLabel) : '') +
+            (q.minLabel && q.maxLabel ? ' &nbsp;&nbsp;·&nbsp;&nbsp; ' : '') +
+            (q.maxLabel ? escapeHtml(nums[nums.length - 1] + ' = ' + q.maxLabel) : '') +
+          '</div>'
+        : '';
+      const head = '<tr><th class="mxcorner"></th>' + cols.map(c =>
+        '<th class="' + (fbIsNumCol(c) ? 'mxn' : 'mxt') + '">' + escapeHtml(c) + '</th>').join('') + '</tr>';
+      const rows = (q.rows || []).map(r =>
+        '<tr><td class="mxname">' + escapeHtml(r) + '</td>' +
+          cols.map(c => '<td>' + (fbIsNumCol(c) ? '<span class="mxcirc"></span>' : '<span class="cbox"></span>') + '</td>').join('') +
+        '</tr>').join('');
+      return '<div class="q matrix">' + labelHtml + helpHtml + anchor +
+        '<table class="mxtable' + (nums.length ? (nums.length < cols.length ? ' mixed' : '') : ' alltxt') + '"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
+      '</div>';
+    }
     if (q.type === 'rating') {
       const min = q.min || 1, max = q.max || 5;
       const minLabel = q.minLabel || '';
@@ -11649,6 +11788,23 @@
       '.pmtable td { padding: 2pt 4pt; border: 1pt solid #ddcca5; text-align: center; }' +
       '.pmtable td.pmname { text-align: left; font-weight: 600; }' +
       '.pmtable td .cbox { width: 11pt; height: 11pt; }' +
+      // Section headings + conditional notes + matrix (added 2026-11-30)
+      '.psection { break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; margin: 8pt 0 6pt; padding: 4pt 7pt; background: #f7eed7; border-left: 3pt solid #AA3B24; }' +
+      '.ps-title { font-weight: 900; font-size: 10.5pt; color: #342D25; }' +
+      '.ps-note { font-weight: 600; font-size: 9pt; color: #342D25; }' +
+      '.ps-help { font-size: 7.5pt; color: #6b6050; font-style: italic; margin-top: 1pt; }' +
+      '.qcond { font-size: 7.5pt; color: #AA3B24; font-style: italic; margin-bottom: 2pt; }' +
+      '.mxanchor { font-size: 7.5pt; color: #6b6050; margin: 1pt 0 2pt; }' +
+      '.mxtable { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 2pt; table-layout: fixed; }' +
+      '.mxtable th { background: #f7eed7; color: #342D25; font-weight: 800; padding: 2pt 2pt; border: 1pt solid #ddcca5; text-align: center; font-size: 7.5pt; line-height: 1.15; vertical-align: bottom; }' +
+      '.mxtable th.mxcorner { width: 34%; }' +
+      '.mxtable.alltxt th.mxcorner { width: 30%; }' +
+      '.mxtable.mixed th.mxt { width: 8%; }' +
+      '.mxtable th.mxt { font-size: 6.5pt; font-weight: 700; }' +
+      '.mxtable td { padding: 2.5pt 2pt; border: 1pt solid #ddcca5; text-align: center; vertical-align: middle; }' +
+      '.mxtable td.mxname { text-align: left; font-weight: 600; padding-left: 4pt; line-height: 1.2; }' +
+      '.mxcirc { display: inline-block; width: 10pt; height: 10pt; border: 1pt solid #342D25; border-radius: 50%; vertical-align: middle; }' +
+      '.mxtable td .cbox { width: 10pt; height: 10pt; vertical-align: middle; }' +
       // Text fields
       '.lines { margin-top: 1.5pt; }' +
       '.line { border-bottom: 1pt solid #ad9a7a; height: 14pt; }' +
@@ -11694,6 +11850,21 @@
       '.pmtable th { font-size: 11pt; padding: 4pt 6pt; }' +
       '.pmtable td { padding: 5pt 6pt; }' +
       '.pmtable td .cbox { width: 15pt; height: 15pt; }' +
+      '.psection { margin: 14pt 0 10pt; padding: 7pt 10pt; border-left-width: 4pt; }' +
+      '.ps-title { font-size: 14pt; }' +
+      '.ps-note { font-size: 12pt; }' +
+      '.ps-help { font-size: 11pt; }' +
+      '.qcond { font-size: 11pt; margin-bottom: 4pt; }' +
+      '.mxanchor { font-size: 11pt; margin: 2pt 0 4pt; }' +
+      '.mxtable { font-size: 11.5pt; margin-top: 4pt; }' +
+      '.mxtable th { font-size: 11pt; padding: 4pt 2pt; }' +
+      '.mxtable th.mxt { font-size: 9.5pt; }' +
+      '.mxtable th.mxcorner { width: 30%; }' +
+      '.mxtable.mixed th.mxt { width: 10%; }' +
+      '.mxtable td { padding: 5pt 2pt; }' +
+      '.mxtable td.mxname { padding-left: 6pt; line-height: 1.3; }' +
+      '.mxcirc { width: 15pt; height: 15pt; border-width: 1.25pt; }' +
+      '.mxtable td .cbox { width: 15pt; height: 15pt; }' +
       '.lines { margin-top: 2pt; }' +
       '.line { height: 26pt; }' +
       '.dateline { font-size: 12pt; }' +
@@ -11774,17 +11945,68 @@
 
   /* ── Feedback aggregation helpers ────────────────────────
      Roll up responses by question type for the Summary view. */
+  /* Matrix summary: one table row per item, counts per column shaded by
+     share, plus the average of the numeric columns ("N/A" style text
+     columns are counted but left out of the average). */
+  function fbMatrixSummaryHtml(q, values) {
+    const cols = q.columns || [];
+    const nums = cols.filter(fbIsNumCol);
+    const objs = values.filter(v => v && typeof v === 'object' && !Array.isArray(v));
+    if (!objs.length) return '<div class="fb-agg-empty">No responses yet.</div>';
+    const anchor = nums.length && (q.minLabel || q.maxLabel)
+      ? '<div class="fb-agg-mx-anchor">' +
+          (q.minLabel ? escapeHtml(nums[0] + ' = ' + q.minLabel) : '') +
+          (q.minLabel && q.maxLabel ? ' &nbsp;·&nbsp; ' : '') +
+          (q.maxLabel ? escapeHtml(nums[nums.length - 1] + ' = ' + q.maxLabel) : '') +
+        '</div>'
+      : '';
+    const rows = (q.rows || []).map(r => {
+      const counts = {};
+      cols.forEach(c => { counts[c] = 0; });
+      let n = 0, sum = 0, nNum = 0;
+      objs.forEach(o => {
+        const v = o[r];
+        if (v === undefined || v === null || v === '') return;
+        n++;
+        if (counts[v] !== undefined) counts[v]++;
+        if (fbIsNumCol(v)) { sum += Number(v); nNum++; }
+      });
+      const cells = cols.map(c => {
+        const share = n ? counts[c] / n : 0;
+        return '<td style="background:rgba(188,169,68,' + (share * 0.85).toFixed(2) + ');">' + (counts[c] || '') + '</td>';
+      }).join('');
+      return '<tr><th class="fb-agg-mx-row">' + escapeHtml(r) + '</th>' + cells +
+        (nums.length ? '<td class="fb-agg-mx-avg">' + (nNum ? (sum / nNum).toFixed(2) : '–') + '</td>' : '') +
+        '<td class="fb-agg-mx-n">' + n + '</td></tr>';
+    }).join('');
+    return anchor +
+      '<div class="fb-agg-mx-wrap"><table class="fb-agg-mx">' +
+        '<thead><tr><th></th>' + cols.map(c => '<th>' + escapeHtml(c) + '</th>').join('') +
+          (nums.length ? '<th>Avg</th>' : '') + '<th>n</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody>' +
+      '</table></div>';
+  }
+
   function fbAggregateSummary(qOrder, qById, responses) {
     if (!qOrder.length) return '<div class="fb-empty">Template has no questions.</div>';
-    const N = responses.length;
     const blocks = qOrder.map(qid => {
       const q = qById[qid];
       if (!q) return '';
-      const values = responses.map(r => (r.answers || {})[qid]).filter(v => v !== undefined && v !== null && v !== '');
+      // showIf questions are only asked of respondents who met the condition,
+      // so "answered" is out of that group, not everyone.
+      const pool = q.showIf ? responses.filter(r => fbCondMet(q, r.answers || {})) : responses;
+      const N = pool.length;
+      if (fbIsSection(q)) {
+        return '<div class="fb-agg-section">' + escapeHtml(q.label || '') +
+          (q.showIf ? '<span class="fb-agg-n">' + N + ' of ' + responses.length + ' respondents</span>' : '') +
+          '</div>';
+      }
+      const values = pool.map(r => (r.answers || {})[qid]).filter(v => v !== undefined && v !== null && v !== '');
       const answered = values.length;
       const pctAnswered = N ? Math.round((answered / N) * 100) : 0;
       const head = '<div class="fb-agg-q">' + escapeHtml(q.label) +
                    '<span class="fb-agg-n">' + answered + '/' + N + ' answered</span></div>';
+      if (q.type === 'matrix') return head + fbMatrixSummaryHtml(q, values);
       if (q.type === 'rating') {
         const nums = values.map(v => parseInt(v, 10)).filter(n => !isNaN(n));
         if (!nums.length) return head + '<div class="fb-agg-empty">No ratings yet.</div>';
@@ -11884,13 +12106,20 @@
 
   /* CSV export — one row per response, one column per question */
   function fbExportResponsesCsv(form, tpl, responses) {
-    const qs = (tpl && Array.isArray(tpl.questions)) ? tpl.questions : [];
-    const headers = ['Submitted At', 'Name', 'Email', ...qs.map(q => q.label)];
+    const qs = (tpl && Array.isArray(tpl.questions)) ? fbAnswerable(tpl.questions) : [];
+    // A matrix gets one column per row ("Question: Row") so it can be sorted
+    // and charted in a spreadsheet.
+    const headers = ['Submitted At', 'Name', 'Email', ...qs.flatMap(q =>
+      q.type === 'matrix' ? (q.rows || []).map(r => q.label + ': ' + r) : [q.label])];
     const rows = responses.map(r => {
       const ans = r.answers || {};
       const cols = [r.submittedAt || '', r.submitterName || '', r.submitterEmail || ''];
       qs.forEach(q => {
         const v = ans[q.id];
+        if (q.type === 'matrix') {
+          (q.rows || []).forEach(row => cols.push(v && typeof v === 'object' && v[row] != null ? String(v[row]) : ''));
+          return;
+        }
         if (v === undefined || v === null) cols.push('');
         else if (Array.isArray(v)) cols.push(v.join('; '));
         else if (typeof v === 'object') {
@@ -11998,10 +12227,20 @@
           (r.submitterEmail ? '<div class="fb-r-when">' + escapeHtml(r.submitterEmail) + '</div>' : '') +
           ids.map(qid => {
             const q = qById[qid] || { label: qid, type: 'text' };
+            if (fbIsSection(q)) {
+              return fbCondMet(q, ans) ? '<div class="fb-r-section">' + escapeHtml(q.label || '') + '</div>' : '';
+            }
             const v = ans[qid];
             if (v === undefined || v === null || v === '') return '';
             let display;
-            if (Array.isArray(v)) {
+            if (q.type === 'matrix' && v && typeof v === 'object' && !Array.isArray(v)) {
+              const keys = (q.rows || []).filter(k => k in v).concat(Object.keys(v).filter(k => !(q.rows || []).includes(k)));
+              if (!keys.length) return '';
+              display = '<div class="fb-r-pmlist">' +
+                keys.map(k => '<div class="fb-r-pmrow"><span class="fb-r-pmkey">' + escapeHtml(k) + '</span>' +
+                  '<span class="fb-r-pmval fb-r-mxval">' + escapeHtml(String(v[k])) + '</span></div>').join('') +
+                '</div>';
+            } else if (Array.isArray(v)) {
               if (!v.length) return '';
               display = '<div class="fb-r-chips">' +
                 v.map(x => '<span class="fb-r-chip">' + escapeHtml(String(x)) + '</span>').join('') +
@@ -12061,7 +12300,59 @@
       '</div>';
   }
 
+  /* ── Sections, matrix and conditional questions (added 2026-11-30, WBF) ──
+     type "section": display-only heading, never answered or numbered.
+     type "matrix":  rows[] x columns[]; answer stored as {row: column}.
+                     Numeric columns may carry minLabel / maxLabel anchors.
+     showIf {q, equals}: the block is shown only while question q's answer
+                     equals that value (or includes it, for multi_select).
+                     Hidden questions are never required and their answers
+                     are cleared and never submitted. */
+  function fbIsSection(q) { return !!q && q.type === 'section'; }
+  function fbCondMet(q, answers) {
+    const c = q && q.showIf;
+    if (!c || !c.q) return true;
+    const v = (answers || {})[c.q];
+    if (Array.isArray(v)) return v.map(String).includes(String(c.equals));
+    return v !== undefined && v !== null && v !== '' && String(v) === String(c.equals);
+  }
+  function fbIsNumCol(c) { return /^-?\d+(\.\d+)?$/.test(String(c).trim()); }
+  function fbMatrixNumCols(q) { return (q.columns || []).filter(fbIsNumCol); }
+  // Questions that count toward "N questions" (sections are headings, not questions).
+  function fbAnswerable(qs) { return (qs || []).filter(q => !fbIsSection(q)); }
+
+  /* Anchor row shared by rating and numeric matrix questions. A side with no
+     label is left blank (no empty chip); with neither label, nothing renders. */
+  function pfAnchorsHtml(min, minLabel, max, maxLabel) {
+    if (!minLabel && !maxLabel) return '';
+    return '<div class="pf-rating-anchors">' +
+      (minLabel
+        ? '<span class="pf-rating-anchor pf-rating-anchor-left">' +
+            '<span class="pf-rating-num">' + escapeHtml(String(min)) + '</span>' +
+            '<span class="pf-rating-text">' + escapeHtml(minLabel) + '</span>' +
+          '</span>'
+        : '<span class="pf-rating-anchor pf-rating-anchor-left"></span>') +
+      (maxLabel
+        ? '<span class="pf-rating-anchor pf-rating-anchor-right">' +
+            '<span class="pf-rating-text">' + escapeHtml(maxLabel) + '</span>' +
+            '<span class="pf-rating-num">' + escapeHtml(String(max)) + '</span>' +
+          '</span>'
+        : '<span class="pf-rating-anchor pf-rating-anchor-right"></span>') +
+    '</div>';
+  }
+
+  // One question wrapped in its block. Conditional blocks start hidden;
+  // pfWireShowIf decides on the first pass.
+  function pfRenderBlock(q) {
+    return '<div class="pf-question' + (fbIsSection(q) ? ' pf-section' : '') + '" data-pf-block="' + escapeHtml(q.id || '') + '"' +
+      (q.showIf ? ' style="display:none;"' : '') + '>' + pfRenderQuestion(q) + '</div>';
+  }
+
   function pfRenderQuestion(q) {
+    if (fbIsSection(q)) {
+      return '<div class="pf-section-title">' + escapeHtml(q.label || '') + '</div>' +
+        (q.help ? '<div class="pf-section-help">' + escapeHtml(q.help) + '</div>' : '');
+    }
     const required = q.required ? '<span class="pf-q-required">*</span>' : '';
     const help = q.help ? '<span class="pf-q-help">' + escapeHtml(q.help) + '</span>' : '';
     const label = '<label class="pf-q-label" for="pf-q-' + q.id + '">' + escapeHtml(q.label) + required + '</label>' + help;
@@ -12072,8 +12363,10 @@
     }
     if (q.type === 'rating') {
       const min = q.min || 1, max = q.max || 5;
-      const minLabel = q.minLabel || 'Lower';
-      const maxLabel = q.maxLabel || 'Higher';
+      // A missing label falls back to Lower / Higher (legacy behavior); a
+      // label deliberately set to "" is left off, so no empty chip shows.
+      const minLabel = q.minLabel === undefined || q.minLabel === null ? 'Lower'  : q.minLabel;
+      const maxLabel = q.maxLabel === undefined || q.maxLabel === null ? 'Higher' : q.maxLabel;
       let buttons = '';
       for (let i = min; i <= max; i++) {
         buttons += '<button type="button" class="pf-rating-btn" data-rating="' + i + '">' + i + '</button>';
@@ -12081,17 +12374,7 @@
       // Anchors above the buttons so respondents see what 1 and N mean
       // BEFORE clicking. Number is shown as a chip pinned to the side
       // closest to its anchor button.
-      const anchors =
-        '<div class="pf-rating-anchors">' +
-          '<span class="pf-rating-anchor pf-rating-anchor-left">' +
-            '<span class="pf-rating-num">' + min + '</span>' +
-            '<span class="pf-rating-text">' + escapeHtml(minLabel) + '</span>' +
-          '</span>' +
-          '<span class="pf-rating-anchor pf-rating-anchor-right">' +
-            '<span class="pf-rating-text">' + escapeHtml(maxLabel) + '</span>' +
-            '<span class="pf-rating-num">' + max + '</span>' +
-          '</span>' +
-        '</div>';
+      const anchors = pfAnchorsHtml(min, minLabel, max, maxLabel);
       return label + anchors +
         '<div class="pf-rating-row" data-qid="' + q.id + '" data-qtype="rating">' + buttons + '</div>' +
         '<input type="hidden" data-rating-value="' + q.id + '" ' + (q.required ? 'required' : '') + ' />';
@@ -12127,6 +12410,29 @@
       ).join('');
       return label +
         '<div class="pf-pm-grid" data-qid="' + q.id + '" data-qtype="plus_minus">' + items + '</div>';
+    }
+    if (q.type === 'matrix') {
+      // One row of pill buttons per item. Numeric columns get the rating
+      // anchors once above the grid; text columns (e.g. "N/A or Unsure")
+      // sit on their own line when mixed in with numbers.
+      const cols = q.columns || [];
+      const nums = cols.filter(fbIsNumCol);
+      const anchors = nums.length ? pfAnchorsHtml(nums[0], q.minLabel || '', nums[nums.length - 1], q.maxLabel || '') : '';
+      const kind = !nums.length ? ' all-txt' : (nums.length < cols.length ? ' mixed' : ' all-num');
+      const wide = nums.length > 6 ? ' wide-num' : '';
+      const items = (q.rows || []).map(r =>
+        '<div class="pf-mx-item">' +
+          '<span class="pf-mx-label">' + escapeHtml(r) + '</span>' +
+          '<div class="pf-mx-row" data-row="' + escapeHtml(r) + '" role="group" aria-label="' + escapeHtml(r) + '"' +
+            (!nums.length ? ' style="--mx-cols:' + cols.length + ';"' : '') + '>' +
+            cols.map(c =>
+              '<button type="button" class="pf-mx-btn ' + (fbIsNumCol(c) ? 'num' : 'txt') + '" data-col="' + escapeHtml(c) + '" aria-pressed="false">' +
+                escapeHtml(c) + '</button>').join('') +
+          '</div>' +
+        '</div>'
+      ).join('');
+      return label + anchors +
+        '<div class="pf-mx-grid' + kind + wide + '" data-qid="' + escapeHtml(q.id) + '" data-qtype="matrix">' + items + '</div>';
     }
     if (q.type === 'long_text' || q.type === 'textarea') {
       return label +
@@ -12172,6 +12478,19 @@
         });
       });
     });
+    // Wire matrix rows: one pick per row, stored on the row element
+    host.querySelectorAll('[data-qtype="matrix"]').forEach(grid => {
+      grid.querySelectorAll('.pf-mx-row').forEach(row => {
+        row.querySelectorAll('.pf-mx-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            row.querySelectorAll('.pf-mx-btn').forEach(b => { b.classList.remove('selected'); b.setAttribute('aria-pressed', 'false'); });
+            btn.classList.add('selected');
+            btn.setAttribute('aria-pressed', 'true');
+            row.dataset.value = btn.dataset.col;
+          });
+        });
+      });
+    });
     // Wire plus_minus dials: each component-row tracks its own pick
     host.querySelectorAll('[data-qtype="plus_minus"]').forEach(grid => {
       grid.querySelectorAll('.pf-pm-row').forEach(row => {
@@ -12186,41 +12505,103 @@
     });
   }
 
+  // Current value of one question on the page ('' when unanswered).
+  function pfReadValue(host, q) {
+    let value = '';
+    if (q.type === 'rating') {
+      const hidden = host.querySelector('[data-rating-value="' + q.id + '"]');
+      value = hidden ? hidden.value : '';
+    } else if (q.type === 'choice' || q.type === 'single_choice') {
+      const checked = host.querySelector('input[name="pf-q-' + q.id + '"]:checked');
+      value = checked ? checked.value : '';
+    } else if (q.type === 'multi_select') {
+      const checked = host.querySelectorAll('input[name="pf-q-' + q.id + '"]:checked');
+      const values = Array.from(checked).map(el => el.value);
+      value = values.length ? values : '';
+    } else if (q.type === 'plus_minus' || q.type === 'matrix') {
+      const grid = host.querySelector('[data-qid="' + q.id + '"][data-qtype="' + q.type + '"]');
+      if (grid) {
+        const result = {};
+        grid.querySelectorAll(q.type === 'matrix' ? '.pf-mx-row' : '.pf-pm-row').forEach(row => {
+          const key = row.getAttribute(q.type === 'matrix' ? 'data-row' : 'data-component');
+          const v = row.dataset.value || '';
+          if (v && key) result[key] = v;
+        });
+        value = Object.keys(result).length ? result : '';
+      }
+    } else {
+      const el = host.querySelector('[data-qid="' + q.id + '"]');
+      if (el) value = (el.value || '').trim();
+    }
+    return value;
+  }
+
+  // Reset one question on the page (used when a conditional block hides).
+  function pfClearValue(host, q) {
+    const block = host.querySelector('[data-pf-block="' + q.id + '"]');
+    if (!block) return;
+    block.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(el => { el.checked = false; });
+    block.querySelectorAll('textarea, input[type="text"], input[type="date"], input[type="email"], input[type="hidden"]').forEach(el => { el.value = ''; });
+    block.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));
+    block.querySelectorAll('[aria-pressed="true"]').forEach(el => el.setAttribute('aria-pressed', 'false'));
+    block.querySelectorAll('.pf-mx-row, .pf-pm-row').forEach(row => { delete row.dataset.value; });
+  }
+
+  /* Show / hide showIf blocks as answers change. Hidden blocks are cleared
+     and their controls disabled, so native "required" checks skip them and
+     nothing in them can be submitted. Runs once immediately. */
+  function pfWireShowIf(host, questions) {
+    const conds = (questions || []).filter(q => q.showIf && q.showIf.q);
+    if (!conds.length) return;
+    const byId = {};
+    (questions || []).forEach(q => { byId[q.id] = q; });
+    const apply = () => {
+      const vals = {};
+      conds.forEach(q => {
+        const cid = q.showIf.q;
+        if (!(cid in vals) && byId[cid]) vals[cid] = pfReadValue(host, byId[cid]);
+      });
+      conds.forEach(q => {
+        const block = host.querySelector('[data-pf-block="' + q.id + '"]');
+        if (!block) return;
+        const show = fbCondMet(q, vals);
+        const wasShown = block.style.display !== 'none';
+        if (show === wasShown) return;
+        if (!show) pfClearValue(host, q);
+        block.style.display = show ? '' : 'none';
+        block.querySelectorAll('input, textarea, select, button').forEach(el => { el.disabled = !show; });
+      });
+    };
+    host.addEventListener('change', apply);
+    host.addEventListener('click', apply);
+    // Start every conditional block in the hidden state, then evaluate.
+    conds.forEach(q => {
+      const block = host.querySelector('[data-pf-block="' + q.id + '"]');
+      if (block) block.querySelectorAll('input, textarea, select, button').forEach(el => { el.disabled = true; });
+    });
+    apply();
+  }
+
   function pfCollectAnswers(host, questions) {
     const answers = {};
     let firstMissing = null;
+    const raw = {};
     for (const q of questions) {
-      let value = '';
-      if (q.type === 'rating') {
-        const hidden = host.querySelector('[data-rating-value="' + q.id + '"]');
-        value = hidden ? hidden.value : '';
-      } else if (q.type === 'choice' || q.type === 'single_choice') {
-        const checked = host.querySelector('input[name="pf-q-' + q.id + '"]:checked');
-        value = checked ? checked.value : '';
-      } else if (q.type === 'multi_select') {
-        const checked = host.querySelectorAll('input[name="pf-q-' + q.id + '"]:checked');
-        const values = Array.from(checked).map(el => el.value);
-        value = values.length ? values : '';
-      } else if (q.type === 'plus_minus') {
-        const grid = host.querySelector('[data-qid="' + q.id + '"][data-qtype="plus_minus"]');
-        if (grid) {
-          const result = {};
-          grid.querySelectorAll('.pf-pm-row').forEach(row => {
-            const comp = row.getAttribute('data-component');
-            const v = row.dataset.value || '';
-            if (v && comp) result[comp] = v;
-          });
-          value = Object.keys(result).length ? result : '';
-        }
-      } else {
-        const el = host.querySelector('[data-qid="' + q.id + '"]');
-        if (el) value = (el.value || '').trim();
-      }
+      if (!fbIsSection(q)) raw[q.id] = pfReadValue(host, q);
+    }
+    for (const q of questions) {
+      if (fbIsSection(q)) continue;
+      // Hidden by showIf: not required, never submitted.
+      if (q.showIf && !fbCondMet(q, raw)) continue;
+      const value = raw[q.id];
       // For arrays/objects, "missing" means empty
-      const isEmpty = (value === '' || value === null || value === undefined ||
+      let isEmpty = (value === '' || value === null || value === undefined ||
                        (Array.isArray(value) && value.length === 0) ||
                        (typeof value === 'object' && !Array.isArray(value) && Object.keys(value || {}).length === 0));
-      if (q.required && isEmpty) {
+      // A required matrix needs every row answered.
+      const incomplete = q.type === 'matrix' && !isEmpty &&
+        (q.rows || []).some(r => !(r in value));
+      if (q.required && (isEmpty || incomplete)) {
         if (!firstMissing) firstMissing = q;
       }
       if (!isEmpty) answers[q.id] = value;
@@ -12291,7 +12672,7 @@
       '<p class="pf-sub">' +
         (teacher ? 'Feedback for <strong>' + escapeHtml(teacher.name) + '</strong>' : '') +
         (cls ? ' · ' + escapeHtml(cls.name) : '') +
-        ' · Closes ' + fbFmtDate(form.closesAt) +
+        (form.closesAt ? ' · Closes ' + fbFmtDate(form.closesAt) : '') +
       '</p>' +
       (form.description ? '<p class="pf-sub">' + escapeHtml(form.description) + '</p>' : '') +
       '<form id="pf-form" class="pf-card" autocomplete="off">' +
@@ -12303,7 +12684,7 @@
           '<label class="pf-q-label" for="pf-email">Your email<span class="pf-q-required">*</span></label>' +
           '<input type="email" id="pf-email" class="pf-input" required placeholder="So your teacher can follow up if helpful" />' +
         '</div>' +
-        tpl.questions.map(q => '<div class="pf-question">' + pfRenderQuestion(q) + '</div>').join('') +
+        tpl.questions.map(q => pfRenderBlock(q)).join('') +
         '<div class="pf-submit-row">' +
           '<button type="submit" class="pf-submit-btn" id="pf-submit">Submit feedback</button>' +
           '<span class="pf-status" id="pf-status"></span>' +
@@ -12311,6 +12692,7 @@
       '</form>';
     host.innerHTML = html;
     pfWireRatingButtons(host);
+    pfWireShowIf(host, tpl.questions);
 
     // Wire the "Copy link" button on the share banner
     const copyBtn = document.getElementById('pf-share-copy');
