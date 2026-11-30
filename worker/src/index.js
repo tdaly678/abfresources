@@ -205,6 +205,8 @@ function buildConfig(env) {
     bccEmail: env.BCC_EMAIL || '',  // BCC every outgoing email here (admin visibility). Empty = no BCC.
     portalUrl: env.PORTAL_URL || 'https://www.abfresources.com',
     dryRun: env.DRY_RUN === 'true',
+    // Visible CC watchers, keyed by lowercase To address (see parseWatcherCcs).
+    watcherCcs: parseWatcherCcs(env.WATCHER_CCS),
     // Flow G (feedback reports). Never logged.
     anthropicKey: env.ANTHROPIC_API_KEY || '',
     // KV (the namespace the /api layer rate-limits with) doubles as the store
@@ -333,7 +335,11 @@ async function processNewRequests(cfg) {
       const email = buildNewRequestEmail(details);
 
       if (cfg.dryRun) {
-        console.log('DRY_RUN A:', JSON.stringify({ to: teacherEmail, subject: email.subject, replyTo: email.replyTo?.email || null, fyi: coLeaders.map(p => p.email) }));
+        console.log('DRY_RUN A:', JSON.stringify({ to: teacherEmail, cc: planSingle(cfg, { to: teacherEmail }).cc, subject: email.subject, replyTo: email.replyTo?.email || null, fyi: coLeaders.map(p => p.email) }));
+        // Dry run writes nothing (2026-11-30): stamping here used to mean the
+        // real email never went out on the next live tick.
+        sent++;
+        continue;
       } else {
         // Admin BCC is still added inside sendgridSend.
         await sendgridSend(cfg, { to: teacherEmail, toName: teacherName, ...email });
@@ -415,6 +421,10 @@ async function processStatusChanges(cfg) {
         // about the request in the first place (withdrawn inside the 5 minute
         // cron window), say nothing and just mark it handled.
         if (!req.fields['Created Email Sent At'] || !teacherEmail) {
+          if (cfg.dryRun) {
+            console.log('DRY_RUN B:', JSON.stringify({ request: req.fields['Request ID'] || req.id, status, silent: true }));
+            continue;
+          }
           await airtableUpdate(cfg, 'Requests', req.id, {
             'Last Status Emailed': status,
             'Last Status Email Sent At': new Date().toISOString(),
@@ -463,7 +473,10 @@ async function processStatusChanges(cfg) {
       }
 
       if (cfg.dryRun) {
-        console.log('DRY_RUN B:', JSON.stringify({ to: toEmail, status, leaderActed, subject: email.subject, replyTo: email.replyTo?.email || null, bccs: classLeaderBccs }));
+        const plan = planSingle(cfg, { to: toEmail, extraBccs: classLeaderBccs });
+        console.log('DRY_RUN B:', JSON.stringify({ to: toEmail, cc: plan.cc, status, leaderActed, subject: email.subject, replyTo: email.replyTo?.email || null, bccs: plan.bcc }));
+        sent++;
+        continue;   // dry run writes nothing
       } else {
         await sendgridSend(cfg, { to: toEmail, toName, ...email, extraBccs: classLeaderBccs });
       }
@@ -523,6 +536,7 @@ async function processNewFeedbackResponses(cfg) {
       if (!teacherEmail) continue;
       // Skip our own test record so we don't spam the real teacher during setup
       if ((submitterName || '').toLowerCase().startsWith('test - automation')) {
+        if (cfg.dryRun) continue;
         await airtableUpdate(cfg, 'Feedback Responses', resp.id, {
           'Email Sent At': new Date().toISOString(),
         });
@@ -554,7 +568,9 @@ async function processNewFeedbackResponses(cfg) {
           });
 
       if (cfg.dryRun) {
-        console.log('DRY_RUN D:', JSON.stringify({ to: teacherEmail, subject: email.subject }));
+        console.log('DRY_RUN D:', JSON.stringify({ to: teacherEmail, cc: planSingle(cfg, { to: teacherEmail }).cc, subject: email.subject }));
+        sent++;
+        continue;   // dry run writes nothing
       } else {
         await sendgridSend(cfg, { to: teacherEmail, toName: teacherName, ...email });
       }
@@ -740,7 +756,9 @@ async function processPendingReminders(cfg, force) {
       }
 
       if (cfg.dryRun) {
-        console.log('DRY_RUN E:', JSON.stringify({ to: toEmail, status, subject: email.subject, daysWaiting }));
+        console.log('DRY_RUN E:', JSON.stringify({ to: toEmail, cc: planSingle(cfg, { to: toEmail }).cc, status, subject: email.subject, daysWaiting }));
+        sent++;
+        continue;   // dry run writes nothing, so the live nudge still goes out
       } else {
         await sendgridSend(cfg, { to: toEmail, toName, ...email });
       }
@@ -787,7 +805,7 @@ async function closeStaleRequest(cfg, req, p) {
   if (cfg.dryRun) {
     console.log('DRY_RUN E-close:', JSON.stringify({
       request: label, reason, daysWaiting: p.daysWaiting,
-      to: recipients, subject: email.subject,
+      to: recipients, cc: planRecipients(cfg, { to: recipients }).cc, subject: email.subject,
     }));
     return;
   }
@@ -942,9 +960,10 @@ async function processUpcomingClassReminders(cfg, force, collect) {
         // Dry runs report records that already went out too, flagged — that's
         // the only readable answer to "who has been reminded?", since the
         // marker lives in KV rather than a column Tom can see in Airtable.
+        const plan = planRecipients(cfg, { to: [teacherEmail, leaderEmail], bcc: bccs });
         const preview = {
           request: req.fields['Request ID'] || req.id,
-          to: [teacherEmail, leaderEmail], bccs, daysUntil, firstIso,
+          to: plan.to, cc: plan.cc, bccs: plan.bcc, daysUntil, firstIso,
           subject: email.subject,
           alreadySent: already || false,
         };
@@ -2024,24 +2043,100 @@ async function brevoRequest(cfg, payload) {
 // message the email quotes, from personReplyTo(). When present the recipient
 // can hit Reply and reach that person; From stays the noreply sender. When
 // absent, Reply-To stays the sender address, exactly as before.
-async function sendgridSend(cfg, { to, toName, subject, plain, html, extraBccs = [], replyTo = null }) {
+/* ─── Watcher CCs (2026-11-30) ────────────────────────────────────────────────
+   Some recipients have someone who should see everything sent to them. The
+   first case: Allie Garver runs Global Partner Visits (the LEFC Mobilization
+   account) and her boss, Bob Travis, asked to be copied on every scheduling
+   email and reminder that goes to her.
+
+   Config is the WATCHER_CCS var in wrangler.toml: a JSON object mapping a
+   recipient's address to the list of addresses to CC, e.g.
+     {"a.garver@lefc.net": ["btravis@lefc.net"]}
+   Keys match case-insensitively against the To line only.
+
+   Rules, enforced in planRecipients() so every flow gets them for free:
+     • The watcher is added as a VISIBLE CC, never a BCC.
+     • Only when the watched address is on the To line. If the watched person
+       is only BCC'd, adding a visible CC would reveal a hidden recipient, so
+       the watcher is skipped and the skip is logged.
+     • Dedupe order is To, then CC, then BCC: an address already on To is not
+       repeated, and anything on CC is removed from BCC.
+   If the watched person's address changes in Airtable (Teachers.Email), the
+   key here has to change with it. */
+function parseWatcherCcs(raw) {
+  const out = {};
+  if (!raw) return out;
+  let obj;
+  try { obj = typeof raw === 'string' ? JSON.parse(raw) : raw; }
+  catch (e) { console.error('WATCHER_CCS is not valid JSON; no watcher CCs applied'); return out; }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for (const [k, v] of Object.entries(obj)) {
+    const key = String(k || '').trim().toLowerCase();
+    const list = (Array.isArray(v) ? v : [v]).map(e => String(e || '').trim()).filter(Boolean);
+    if (key && list.length) out[key] = list;
+  }
+  return out;
+}
+
+// The watcher CCs owed to a To line, deduped against the To line itself,
+// against `existing` (CCs already planned), and against each other.
+function watcherCcs(cfg, toList, existing = []) {
+  const map = cfg.watcherCcs || {};
+  const tos = (toList || []).filter(Boolean);
+  const out = [];
+  for (const t of tos) {
+    for (const w of map[String(t).trim().toLowerCase()] || []) {
+      if (tos.some(x => sameEmail(x, w)) || existing.some(x => sameEmail(x, w))
+          || out.some(x => sameEmail(x, w))) continue;
+      out.push(w);
+    }
+  }
+  return out;
+}
+
+/* Final To / CC / BCC for one send. Pure, so it can be unit checked and so
+   dry runs can report exactly what a live send would do. Returns
+   { to, cc, bcc, skipped } where skipped lists watched addresses that were
+   BCC only (watcher deliberately not added). */
+function planRecipients(cfg, { to = [], cc = [], bcc = [] }) {
+  const toList = [];
+  for (const e of (Array.isArray(to) ? to : [to])) {
+    if (e && !toList.some(x => sameEmail(x, e))) toList.push(String(e).trim());
+  }
+  const ccList = [];
+  for (const e of [...cc, ...watcherCcs(cfg, toList, cc)]) {
+    if (e && !toList.some(x => sameEmail(x, e)) && !ccList.some(x => sameEmail(x, e))) ccList.push(String(e).trim());
+  }
+  const bccList = [];
+  for (const e of bcc) {
+    if (e && !toList.some(x => sameEmail(x, e)) && !ccList.some(x => sameEmail(x, e))
+        && !bccList.some(x => sameEmail(x, e))) bccList.push(String(e).trim());
+  }
+  const map = cfg.watcherCcs || {};
+  const skipped = bccList.filter(e => map[e.toLowerCase()]);
+  return { to: toList, cc: ccList, bcc: bccList, skipped, watcherMap: map };
+}
+
+function logWatchers(plan, subject) {
+  const map = plan.watcherMap || {};
+  const watched = plan.to.filter(e => map[e.toLowerCase()]);
+  if (watched.length) console.log('WATCHER cc:', JSON.stringify({ to: watched, cc: plan.cc, subject }));
+  for (const e of plan.skipped) {
+    console.log('WATCHER skip:', JSON.stringify({ bccOnly: e, subject, reason: 'watched address is BCC only; a visible CC would reveal it' }));
+  }
+}
+
+// The single-recipient send's final recipients: the caller's To, its CCs,
+// its BCCs plus the admin BCC (cfg.bccEmail).
+function planSingle(cfg, { to, cc = [], extraBccs = [] }) {
+  return planRecipients(cfg, { to: [to], cc, bcc: [...extraBccs, cfg.bccEmail].filter(Boolean) });
+}
+
+async function sendgridSend(cfg, { to, toName, subject, plain, html, extraBccs = [], cc = [], replyTo = null }) {
   // (Name kept from the SendGrid era so call sites didn't change.)
-  const toLower = (to || '').toLowerCase();
-  const allBccs = [];
-  // Per-call BCCs (e.g., other leaders of the ABF class for full-team visibility).
-  for (const e of extraBccs) {
-    const lower = (e || '').toLowerCase();
-    if (lower && lower !== toLower && !allBccs.some(b => b.toLowerCase() === lower)) {
-      allBccs.push(e);
-    }
-  }
-  // Admin BCC for ongoing visibility — skip if recipient or already in extraBccs.
-  if (cfg.bccEmail) {
-    const adminLower = cfg.bccEmail.toLowerCase();
-    if (adminLower !== toLower && !allBccs.some(b => b.toLowerCase() === adminLower)) {
-      allBccs.push(cfg.bccEmail);
-    }
-  }
+  // Admin BCC (cfg.bccEmail) for ongoing visibility is added by planSingle.
+  const plan = planSingle(cfg, { to, cc, extraBccs });
+  logWatchers(plan, subject);
   const payload = {
     sender: { email: cfg.fromEmail, name: cfg.fromName },
     replyTo: replyTo?.email
@@ -2052,40 +2147,29 @@ async function sendgridSend(cfg, { to, toName, subject, plain, html, extraBccs =
     textContent: plain,
     htmlContent: html,
   };
-  if (allBccs.length) payload.bcc = allBccs.map(email => ({ email }));
+  if (plan.cc.length) payload.cc = plan.cc.map(email => ({ email }));
+  if (plan.bcc.length) payload.bcc = plan.bcc.map(email => ({ email }));
   await brevoRequest(cfg, payload);
 }
 
 // Send one email to several recipients (all on the To line, so they can see
 // each other). Used by the Rock board and by the one-month teaching heads-up.
-// `extraBccs` is opt-in — callers that don't pass it get no BCC at all, which
-// is how the Rock board has always behaved. `extraCcs` (feedback reports only)
-// adds visible CCs; an address already on To is never repeated as CC or BCC,
-// and an address on CC is not also BCC'd.
+// `extraBccs` is opt-in: callers that don't pass it get no BCC at all, which
+// is how the Rock board has always behaved. `extraCcs` adds visible CCs.
+// Watcher CCs are added automatically (see planRecipients).
 async function sendgridSendMulti(cfg, { to, subject, plain, html, extraBccs = [], extraCcs = [] }) {
-  const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean).map(email => ({ email }));
-  const onTo = recipients.map(r => r.email.toLowerCase());
-  const ccs = [];
-  for (const e of extraCcs) {
-    const lower = (e || '').toLowerCase();
-    if (lower && !onTo.includes(lower) && !ccs.some(c => c.toLowerCase() === lower)) ccs.push(e);
-  }
-  const bccs = [];
-  for (const e of extraBccs) {
-    const lower = (e || '').toLowerCase();
-    if (lower && !onTo.includes(lower) && !ccs.some(c => c.toLowerCase() === lower)
-        && !bccs.some(b => b.toLowerCase() === lower)) bccs.push(e);
-  }
+  const plan = planRecipients(cfg, { to, cc: extraCcs, bcc: extraBccs });
+  logWatchers(plan, subject);
   const payload = {
     sender: { email: cfg.fromEmail, name: cfg.fromName },
     replyTo: { email: cfg.fromEmail, name: cfg.fromName },
-    to: recipients,
+    to: plan.to.map(email => ({ email })),
     subject,
     textContent: plain,
     htmlContent: html,
   };
-  if (ccs.length) payload.cc = ccs.map(email => ({ email }));
-  if (bccs.length) payload.bcc = bccs.map(email => ({ email }));
+  if (plan.cc.length) payload.cc = plan.cc.map(email => ({ email }));
+  if (plan.bcc.length) payload.bcc = plan.bcc.map(email => ({ email }));
   await brevoRequest(cfg, payload);
 }
 

@@ -29,6 +29,11 @@ FROM_NAME = "LEFC|U ABF"
 PORTAL_URL = "https://www.abfresources.com"
 DRY_RUN = "false"
 BCC_EMAIL = "daly@lefc.net"
+# Visible CC watchers (2026-11-30): any email with a key address on its To line
+# also CCs the listed addresses. Allie Garver (Global Partner Visits, the LEFC
+# Mobilization account) -> Bob Travis, her boss. Keys must match Teachers.Email
+# in Airtable. Never applied when the watched address is only BCC'd.
+WATCHER_CCS = '{"a.garver@lefc.net":["btravis@lefc.net"]}'
 # Origins allowed to call the /api layer from a browser.
 ALLOWED_ORIGINS = "https://www.abfresources.com,https://abfresources.com"
 # Rock Ideas & Feedback board (/bri). This is BOTH the "whole team" list (new-ticket

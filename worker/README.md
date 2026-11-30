@@ -20,6 +20,22 @@ A Cloudflare Worker that polls Airtable every 5 minutes and sends transactional 
 
 Every outgoing email is BCC'd to `daly@lefc.net` (the `BCC_EMAIL` var in `wrangler.toml`) for admin visibility.
 
+### Watcher CCs (added 2026-11-30)
+
+Some recipients have someone who should see everything sent to them. `WATCHER_CCS` in `wrangler.toml` `[vars]` is a JSON object mapping a recipient's address to the addresses to CC:
+
+```toml
+WATCHER_CCS = '{"a.garver@lefc.net":["btravis@lefc.net"]}'
+```
+
+Today's one entry: **Allie Garver** (Global Partner Visits, the `LEFC Mobilization` Teacher record) → **Bob Travis**, her boss. Every scheduling email or reminder with Allie on the To line (new request, pending reminder, withdrawn, counter-proposal resolved, auto-close, one-month heads-up) also goes to Bob as a **visible CC**. Emails not addressed to Allie never CC Bob.
+
+- Applied inside `sendgridSend` and `sendgridSendMulti` (via `planRecipients`), so every current and future flow gets it with no per-flow code.
+- Dedupe order is To, then CC, then BCC: an address on To is not repeated, and anything on CC is removed from BCC.
+- If the watched address is only on BCC (never To), the watcher is **not** added, because a visible CC would reveal a hidden recipient. The worker logs `WATCHER skip:` instead.
+- Live sends that apply a watcher log `WATCHER cc:` with the To/CC addresses and subject, so `wrangler tail -c wrangler.toml` shows it working.
+- **Keep in sync:** the key must equal the `Email` on the watched person's Teachers record in Airtable (matched case-insensitively). If Allie's address or the Mobilization coordinator changes, update this var, `MINISTRY_DISPLAY` in `src/index.js`, and `MINISTRY_ACCOUNTS` (plus the Home carousel `.hc-visitlist`) in index.html together, then redeploy.
+
 Replaces the Airtable Automations approach (which required a paid Team plan to enable Run-script).
 
 ---
@@ -131,7 +147,9 @@ curl -X POST -H "x-trigger-auth: $YOUR_MANUAL_TRIGGER_AUTH" \
   https://abf-email-worker.YOUR-SUBDOMAIN.workers.dev/run
 ```
 
-When test data is present, expect `DRY_RUN A:`, `DRY_RUN B:`, or `DRY_RUN D:` log lines showing the recipient + subject without actually sending.
+When test data is present, expect `DRY_RUN A:`, `DRY_RUN B:`, `DRY_RUN D:`, `DRY_RUN E:`, `DRY_RUN E-close:` or `DRY_RUN F:` log lines showing the recipient, any visible `cc`, and the subject without actually sending.
+
+Since 2026-11-30 a dry run (the `DRY_RUN` var or `POST /run?dry=1`) **writes nothing**: no `Created Email Sent At`, `Last Status Emailed`, `Reminder Sent At` or `Email Sent At` stamps, no auto-close, no flow F KV marker. Before that, flows A, B, D and E stamped in dry mode, so a dry run silently swallowed the real email on the next live tick.
 
 ### 7. Flip to live
 
