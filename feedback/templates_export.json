@@ -386,7 +386,7 @@
       "name": "WBF Collective Participant Survey (Fall 2026 Psalms)",
       "description": "WBF Fall 2026 Psalms semester survey for the WBF Collective class, with a table leader section that appears only for table leaders.",
       "active": false,
-      "question_count": 17,
+      "question_count": 18,
       "questions": [
         {
           "id": "q_table_leader",
@@ -642,6 +642,14 @@
             "q": "q_table_leader",
             "equals": "Yes"
           }
+        },
+        {
+          "id": "q_name",
+          "label": "Name (optional)",
+          "type": "text",
+          "help": "Only if you'd like a follow-up.",
+          "required": false,
+          "endsSection": true
         }
       ]
     },
@@ -650,7 +658,7 @@
       "name": "WBF Study the Word Participant Survey (Fall 2026 Psalms)",
       "description": "WBF Fall 2026 Psalms semester survey for the Study the Word class, with a table leader section that appears only for table leaders.",
       "active": false,
-      "question_count": 17,
+      "question_count": 18,
       "questions": [
         {
           "id": "q_table_leader",
@@ -910,6 +918,14 @@
             "q": "q_table_leader",
             "equals": "Yes"
           }
+        },
+        {
+          "id": "q_name",
+          "label": "Name (optional)",
+          "type": "text",
+          "help": "Only if you'd like a follow-up.",
+          "required": false,
+          "endsSection": true
         }
       ]
     }
