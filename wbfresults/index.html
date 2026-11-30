@@ -162,6 +162,9 @@
       });
     }
     function isSection(q) { return q && q.type === 'section'; }
+    // Optional respondent name (Submitter Name comes from it); counted, not listed.
+    function isNameQ(q) { return q && q.id === 'q_name'; }
+    function whoOf(r) { return r.name || 'Anonymous'; }
     function isNumCol(c) { return /^-?\d+(\.\d+)?$/.test(String(c).trim()); }
     function condMet(q, a) {
       var c = q && q.showIf;
@@ -308,7 +311,10 @@
     // Questions from the first section heading on (the table leader section).
     function sectionQuestions(qs) {
       var i = qs.findIndex(isSection);
-      return i < 0 ? [] : qs.slice(i);
+      if (i < 0) return [];
+      // ...up to the first question that ends the section (e.g. q_name).
+      var j = qs.findIndex(function (q, k) { return k > i && q.endsSection; });
+      return qs.slice(i, j < 0 ? qs.length : j);
     }
 
     function renderSummary(qs, resps) {
@@ -320,6 +326,9 @@
             '</div>';
         }
         var vals = pool.map(function (r) { return { v: r.answers[q.id], r: r }; }).filter(function (x) { return !isEmpty(x.v); });
+        if (isNameQ(q)) {
+          return '<div class="card"><h3>' + esc(q.label) + '</h3><div class="q-meta">' + vals.length + ' of ' + pool.length + ' gave a name</div></div>';
+        }
         var meta = '<div class="q-meta">' + vals.length + ' of ' + pool.length + ' answered</div>';
         return '<div class="card"><h3>' + esc(q.label) + '</h3>' + meta + summaryBody(q, vals, pool.length) + '</div>';
       }).join('');
@@ -361,7 +370,7 @@
       if (q.type === 'matrix') return matrixSummary(q, vals.map(function (x) { return x.v; }));
       // text answers
       return '<div class="answer-list">' + vals.map(function (x) {
-        return '<div class="answer"><span class="who">' + esc(x.r.name || 'No name') + '</span>' + esc(String(x.v)) + '</div>';
+        return '<div class="answer"><span class="who">' + esc(whoOf(x.r)) + '</span>' + esc(String(x.v)) + '</div>';
       }).join('') + '</div>';
     }
 
@@ -397,6 +406,7 @@
         var a = r.answers;
         var inner = qs.map(function (q) {
           if (isSection(q)) return condMet(q, a) ? '<div class="rsec">' + esc(q.label) + '</div>' : '';
+          if (isNameQ(q)) return ''; // shown as the response's name
           var v = a[q.id];
           if (isEmpty(v)) return '';
           var disp;
@@ -411,7 +421,7 @@
           }
           return '<div class="rq">' + esc(q.label) + '</div>' + disp;
         }).join('');
-        return '<div class="resp"><div class="resp-head"><div><div class="resp-name">' + esc(r.name || 'No name') + '</div>' +
+        return '<div class="resp"><div class="resp-head"><div><div class="resp-name">' + esc(whoOf(r)) + '</div>' +
           (r.email ? '<div class="resp-email"><a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a></div>' : '') +
           '</div><div class="resp-when">' + esc(fmtDate(r.at)) + '</div></div>' + inner + '</div>';
       }).join('');
@@ -425,7 +435,7 @@
         else headers.push(q.label);
       });
       var rows = resps.slice().reverse().map(function (r) {
-        var out = [className(form), r.at, r.name, r.email];
+        var out = [className(form), r.at, whoOf(r), r.email];
         aq.forEach(function (q) {
           var v = r.answers[q.id];
           if (q.type === 'matrix') {
