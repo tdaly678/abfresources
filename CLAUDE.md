@@ -90,6 +90,8 @@ Architecture details in memory: `project_feedback_tab.md`.
 
 ## Recent changes (November 2026)
 
+**2026-11-30 (later) - One-shot FYI copies to Bob Travis: `POST /run/fyi-copy` on the email worker.** Replaces the dropped summary FYI (the `worker/tmp/` draft and script are marked superseded and the script is disabled). Bob gets copies of the latest email Allie got for REQ-MVY8V8QV (Nov 12 reminder), REQ-MWS0JV8T (Nov 28 reminder) and REQ-MWWGP8ME (Nov 25 new request), re-rendered with the real templates, subject `FYI: <original>`, a top line naming the original date, and **all links stripped**. To Bob only, BCC daly@lefc.net. `dry=1` previews; a real send stamps KV `fyi-copy:<Request ID>` and never sends twice. Needs `x-trigger-auth`. **Not sent yet; send only when Tom says so.** Details and curl commands in `worker/README.md` ("FYI copies to Bob Travis").
+
 **2026-11-30 - Bob Travis is CC'd on every email to Allie (watcher CCs); dry runs no longer stamp.** Email worker only. Full details in `worker/README.md` ("Watcher CCs"). Commit `a04bebb`, deployed worker version `750302a6-c7af-4b61-8b42-f87c30e89e58`. Allie's address was not checked against Airtable (it needs a signed-in or admin read); it matches the site's `MINISTRY_ACCOUNTS`. Confirm on the first live tick: `wrangler tail -c wrangler.toml` should show a `WATCHER cc:` line.
 
 - **Rule:** every scheduling email or reminder with Allie Garver (a.garver@lefc.net, the `LEFC Mobilization` Teacher record, Global Partner Visits) on the **To** line also goes to Bob Travis (btravis@lefc.net, her boss) as a **visible CC**. Emails not addressed to Allie never CC Bob. If Allie is only BCC'd, Bob is not added (a visible CC would reveal her) and the worker logs `WATCHER skip:`.

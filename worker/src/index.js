@@ -150,6 +150,25 @@ export default {
       }
     }
 
+    // One-shot FYI copies to Bob Travis of three historical emails Allie got
+    // (2026-11-30). dry=1 previews; a real send stamps KV per request so it
+    // can never go twice. Never touches the cron flows or request stamps.
+    if (path === '/run/fyi-copy') {
+      if (!env.MANUAL_TRIGGER_AUTH || request.headers.get('x-trigger-auth') !== env.MANUAL_TRIGGER_AUTH) {
+        return new Response('forbidden', { status: 403 });
+      }
+      if (request.method !== 'POST') return jsonResponse({ error: 'POST only; nothing sent' }, 405);
+      const cfg = buildConfig(env);
+      const params = new URL(request.url).searchParams;
+      try {
+        const out = await runFyiCopy(cfg, { dry: cfg.dryRun || params.get('dry') === '1' });
+        return jsonResponse(out, out.error ? (out.status || 400) : 200);
+      } catch (e) {
+        console.error('run/fyi-copy error:', e.message);
+        return jsonResponse({ error: e.message, sent: [] }, 500);
+      }
+    }
+
     if (path !== '/run') {
       return new Response('ABF email worker. POST /run with auth to trigger.', { status: 200 });
     }
@@ -1279,6 +1298,231 @@ async function runManualReport(cfg, { slug, dry, resend }) {
 
   const out = await generateFeedbackReport(cfg, form, { responses, state, fields, dry });
   return { ...out, reportFields };
+}
+
+/* ─── FYI copies to Bob Travis (2026-11-30, one-shot) ─────────────────────────
+   Bob asked to see what Allie had already received before the watcher CC went
+   live. These are the most recent emails she got for three requests,
+   re-rendered with the real templates from current Airtable data, then:
+     • To Bob only, admin BCC, From/Reply-To the noreply sender (Allie never
+       on any line, so WATCHER_CCS cannot fire).
+     • Subject prefixed "FYI: ", original subject kept verbatim.
+     • A one-line note at the top naming the original date.
+     • Every link (the portal CTA) stripped and replaced with a plain note, so
+       Bob cannot act on Allie's behalf. Flow A's "Reply to this email to
+       respond to X" line is omitted, because this copy replies to noreply.
+   The list is fixed. Sent state lives in KV `fyi-copy:<Request ID>` with no
+   expiry; a stamped item is reported as already sent and skipped. */
+const FYI_COPY_TO = { email: 'btravis@lefc.net', name: 'Bob Travis' };
+const FYI_COPY_BCC = 'daly@lefc.net';
+const FYI_COPY_ORIGINAL_TO = 'a.garver@lefc.net';
+const FYI_COPY_KV_PREFIX = 'fyi-copy:';
+const FYI_COPY_OMITTED = 'Action links omitted from this copy.';
+const FYI_COPY_ITEMS = [
+  // Thu Nov 12, 2026, 7:05 AM ET: second pending reminder (flow E), Branches Jan 10, 2027.
+  { requestId: 'REQ-MVY8V8QV', flow: 'E', sentAt: '2026-11-12T12:05:00.000Z' },
+  // Sat Nov 28, 2026, 7:00 AM ET: pending reminder (flow E), Koinonia.
+  { requestId: 'REQ-MWS0JV8T', flow: 'E', sentAt: '2026-11-28T12:00:00.000Z' },
+  // Wed Nov 25, 2026, 1:35 PM ET: new request (flow A), Koinonia Dec 6, 2026.
+  // Possibly a duplicate of the Nov 22 request; still the latest email for it.
+  { requestId: 'REQ-MWWGP8ME', flow: 'A', sentAt: '2026-11-25T18:35:00.000Z' },
+];
+
+function fyiCopyDateLong(iso) {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York',
+  }).format(new Date(iso));
+}
+
+function fyiCopyDateTimeEt(iso) {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York',
+  }).format(new Date(iso)) + ' ET';
+}
+
+// Strip every link and the plain-text portal URL lines; add the top note.
+function fyiCopyTransform(email, { sentAt, portalUrl }) {
+  const note = `This is a copy of the email sent to Allie on ${fyiCopyDateLong(sentAt)}.`;
+  let html = email.html
+    .replace(/<p[^>]*>\s*<a\b[^>]*>[\s\S]*?<\/a>\s*<\/p>/gi,
+      `<p style="margin-top:22px;font-size:13px;color:#6b6050;font-style:italic;">${FYI_COPY_OMITTED}</p>`)
+    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1');
+  html = html.replace(/(<body[^>]*>)/i,
+    `$1\n  <p style="margin:0 0 16px;padding:10px 14px;background:#eef1f3;border-left:3px solid #5b7487;font-size:13px;color:#342D25;">${escapeHtml(note)}</p>`);
+  let plain = email.plain
+    .replace(/^Open the portal[^\n]*:\n[^\n]*$/gm, FYI_COPY_OMITTED);
+  plain = plain.split('\n').filter(l => !l.includes(portalUrl)).join('\n');
+  plain = `${note}\n\n${plain}`;
+  return { subject: `FYI: ${email.subject}`, html, plain, note };
+}
+
+function fyiCopyChecks(cfg, msg, plan, originalTo) {
+  const urlRe = /https?:\/\/|www\.|href\s*=/i;
+  const all = [...plan.to, ...plan.cc, ...plan.bcc];
+  const checks = {
+    toIsOnlyBob: plan.to.length === 1 && sameEmail(plan.to[0], FYI_COPY_TO.email),
+    ccEmpty: plan.cc.length === 0,
+    bccIncludesAdmin: plan.bcc.some(e => sameEmail(e, FYI_COPY_BCC)),
+    allieAbsentFromRecipients: !all.some(e => sameEmail(e, FYI_COPY_ORIGINAL_TO) || sameEmail(e, originalTo)),
+    noActionUrlsInHtml: !urlRe.test(msg.html),
+    noActionUrlsInText: !urlRe.test(msg.plain),
+    topNotePresent: msg.plain.startsWith(msg.note) && msg.html.includes(escapeHtml(msg.note)),
+    noEmDashInTopNote: !msg.note.includes('—'),
+  };
+  checks.allPassed = Object.values(checks).every(Boolean);
+  return checks;
+}
+
+async function renderFyiCopy(cfg, item) {
+  const reqs = await airtableQuery(cfg, 'Requests', `{Request ID}='${item.requestId}'`);
+  if (reqs.length !== 1) throw new Error(`${item.requestId}: expected 1 Requests record, found ${reqs.length}`);
+  const req = reqs[0];
+  const teacherId = (req.fields['Teacher'] || [])[0];
+  const leaderId  = (req.fields['Requesting Leader'] || [])[0];
+  const classId   = (req.fields['ABF Class'] || [])[0];
+  if (!teacherId) throw new Error(`${item.requestId}: no Teacher linked`);
+  const [teacher, leader, cls] = await Promise.all([
+    airtableGet(cfg, 'Teachers', teacherId),
+    leaderId ? airtableGet(cfg, 'ABF Leaders', leaderId) : null,
+    classId ? airtableGet(cfg, 'ABF Classes', classId) : null,
+  ]);
+  if (!teacher) throw new Error(`${item.requestId}: Teacher record could not be read`);
+  const teacherName = teacher.fields?.Name || 'Teacher';
+  const originalTo  = teacher.fields?.Email || '';
+  const className   = cls?.fields?.Name || 'an ABF';
+  const service     = cls?.fields?.Service || '';
+  const room        = cls?.fields?.Room || '';
+  const courseTitle = (await fetchLinkedFieldValues(cfg, 'Courses', req.fields['Course'] || [], 'Title'))[0] || '';
+  const sundayDates = await fetchLinkedFieldValues(cfg, 'Sundays', req.fields['Requested Sundays'] || [], 'Date');
+  if (!sundayDates.length) throw new Error(`${item.requestId}: no Requested Sundays`);
+  const portalUrl = cfg.portalUrl + '/?tab=scheduling';
+
+  let email, airtableStamp, daysPending = null;
+  if (item.flow === 'A') {
+    // Same inputs as processNewRequests. leaderEmail is left out on purpose:
+    // that drops the Reply-To and its "Reply to this email" line, which would
+    // be false here because the copy replies to noreply.
+    email = buildNewRequestEmail({
+      teacherName, leaderName: leader?.fields?.Name || 'A leader', className, service, room, courseTitle,
+      sundayDates, message: String(req.fields['Leader Message'] || '').trim(), portalUrl, leaderEmail: '',
+    });
+    airtableStamp = { field: 'Created Email Sent At', value: req.fields['Created Email Sent At'] || null };
+  } else if (item.flow === 'E') {
+    // Same inputs as processPendingReminders' Pending branch, with "days
+    // waiting" measured to the original send time instead of now.
+    const createdIso = req.fields['Created At'] || req.createdTime || req.fields['Created Email Sent At'];
+    daysPending = Math.floor((Date.parse(item.sentAt) - Date.parse(createdIso)) / 36e5 / 24);
+    if (!Number.isFinite(daysPending)) throw new Error(`${item.requestId}: could not compute days pending`);
+    email = buildReminderEmail({
+      teacherName, leaderName: leader?.fields?.Name || 'An ABF leader', className, service, room, courseTitle,
+      sundayDates, daysPending, portalUrl,
+    });
+    airtableStamp = { field: 'Reminder Sent At', value: req.fields['Reminder Sent At'] || null };
+  } else {
+    throw new Error(`${item.requestId}: unknown flow ${item.flow}`);
+  }
+
+  const msg = fyiCopyTransform(email, { sentAt: item.sentAt, portalUrl: cfg.portalUrl });
+  const plan = planRecipients(cfg, { to: [FYI_COPY_TO.email], cc: [], bcc: [FYI_COPY_BCC, cfg.bccEmail].filter(Boolean) });
+  const checks = fyiCopyChecks(cfg, msg, plan, originalTo);
+  return {
+    requestId: item.requestId,
+    recordId: req.id,
+    originalFlow: item.flow,
+    originalSentAt: item.sentAt,
+    originalSentEt: fyiCopyDateTimeEt(item.sentAt),
+    originalTo,
+    originalSubject: email.subject,
+    currentStatus: req.fields['Status'] || '',
+    airtableStamp,
+    daysPending,
+    subject: msg.subject,
+    from: { email: cfg.fromEmail, name: cfg.fromName },
+    replyTo: { email: cfg.fromEmail, name: cfg.fromName },
+    to: plan.to, cc: plan.cc, bcc: plan.bcc,
+    actionLinksStripped: true,
+    checks,
+    kvKey: FYI_COPY_KV_PREFIX + item.requestId,
+    html: msg.html,
+    text: msg.plain,
+  };
+}
+
+async function runFyiCopy(cfg, { dry }) {
+  // Render all three first. Any missing request or failed check stops the
+  // whole run before anything is sent.
+  const emails = [];
+  for (const item of FYI_COPY_ITEMS) {
+    try {
+      emails.push(await renderFyiCopy(cfg, item));
+    } catch (e) {
+      return { error: e.message, status: 404, dryRun: !!dry, sent: [], note: 'Nothing sent, nothing written.' };
+    }
+  }
+  const failed = emails.filter(e => !e.checks.allPassed).map(e => e.requestId);
+  const summary = {
+    toIsOnlyBob: emails.every(e => e.checks.toIsOnlyBob),
+    allieAbsent: emails.every(e => e.checks.allieAbsentFromRecipients),
+    noActionUrls: emails.every(e => e.checks.noActionUrlsInHtml && e.checks.noActionUrlsInText),
+    allPassed: !failed.length,
+  };
+  console.log('FYI-COPY checks:', JSON.stringify({ dry: !!dry, ...summary, failed }));
+
+  if (!cfg.kv) return { error: 'no KV binding; refusing to run', status: 500, dryRun: !!dry, sent: [] };
+  for (const e of emails) {
+    e.alreadySentAt = null;
+    const prev = await cfg.kv.get(e.kvKey);
+    if (prev) { try { e.alreadySentAt = JSON.parse(prev).sentAt || prev; } catch { e.alreadySentAt = prev; } }
+  }
+
+  if (dry) {
+    for (const e of emails) e.result = e.alreadySentAt ? 'already-sent (preview only)' : 'preview';
+    return { dryRun: true, checks: summary, failed, sent: [], note: 'Dry run: nothing sent, nothing written (no KV stamp).', emails };
+  }
+  if (failed.length) {
+    return { error: `safety checks failed for ${failed.join(', ')}; nothing sent`, status: 409, dryRun: false, checks: summary, failed, sent: [], emails };
+  }
+
+  // Crude guard against two real calls racing each other.
+  const LOCK = FYI_COPY_KV_PREFIX + 'lock';
+  if (await cfg.kv.get(LOCK)) return { error: 'another fyi-copy send is in progress; try again in a minute', status: 409, sent: [] };
+  await cfg.kv.put(LOCK, new Date().toISOString(), { expirationTtl: 120 });
+
+  const sent = [];
+  try {
+    for (const e of emails) {
+      if (e.alreadySentAt) { e.result = 'already-sent'; continue; }
+      try {
+        await sendgridSend(cfg, {
+          to: FYI_COPY_TO.email, toName: FYI_COPY_TO.name,
+          subject: e.subject, plain: e.text, html: e.html, extraBccs: [FYI_COPY_BCC],
+        });
+      } catch (err) {
+        e.result = 'error';
+        e.error = err.message;
+        console.error(`FYI-COPY send error ${e.requestId}:`, err.message);
+        continue;
+      }
+      const at = new Date().toISOString();
+      await cfg.kv.put(e.kvKey, JSON.stringify({ sentAt: at, to: e.to, subject: e.subject }));
+      e.result = 'sent';
+      e.sentAt = at;
+      sent.push(e.requestId);
+      console.log('FYI-COPY sent:', JSON.stringify({ requestId: e.requestId, to: e.to, bcc: e.bcc, subject: e.subject }));
+    }
+  } finally {
+    await cfg.kv.delete(LOCK);
+  }
+  const skipped = emails.filter(e => e.result === 'already-sent').map(e => e.requestId);
+  const errors = emails.filter(e => e.result === 'error').map(e => ({ requestId: e.requestId, error: e.error }));
+  return {
+    dryRun: false, checks: summary, sent, alreadySent: skipped, errors,
+    note: skipped.length === emails.length
+      ? 'All three were already sent; nothing sent this time.'
+      : `Sent ${sent.length}; KV stamps written under ${FYI_COPY_KV_PREFIX}<Request ID>. Calling again sends nothing for stamped items.`,
+    emails: emails.map(({ html, text, ...rest }) => rest),
+  };
 }
 
 /* Build, generate and (unless dry) send one report. Returns

@@ -36,6 +36,29 @@ Today's one entry: **Allie Garver** (Global Partner Visits, the `LEFC Mobilizati
 - Live sends that apply a watcher log `WATCHER cc:` with the To/CC addresses and subject, so `wrangler tail -c wrangler.toml` shows it working.
 - **Keep in sync:** the key must equal the `Email` on the watched person's Teachers record in Airtable (matched case-insensitively). If Allie's address or the Mobilization coordinator changes, update this var, `MINISTRY_DISPLAY` in `src/index.js`, and `MINISTRY_ACCOUNTS` (plus the Home carousel `.hc-visitlist`) in index.html together, then redeploy.
 
+### FYI copies to Bob Travis (one-shot, added 2026-11-30)
+
+`POST /run/fyi-copy` sends Bob copies of the most recent email Allie got for three requests from before the watcher CC existed. The list is fixed in code (`FYI_COPY_ITEMS` in `src/index.js`):
+
+| Request | Original email | Sent to Allie |
+|---|---|---|
+| REQ-MVY8V8QV | Flow E pending reminder (second), Branches, Jan 10, 2027 | Thu Nov 12, 2026, 7:05 AM ET |
+| REQ-MWS0JV8T | Flow E pending reminder, Koinonia | Sat Nov 28, 2026, 7:00 AM ET |
+| REQ-MWWGP8ME | Flow A new request, Koinonia, Dec 6, 2026 | Wed Nov 25, 2026, 1:35 PM ET |
+
+How each copy is built:
+
+- Re-rendered with the real templates (`buildReminderEmail` / `buildNewRequestEmail`) from the request's current Airtable record, the same lookups the cron flows do. The reminder's "waiting N days" is measured to the original send time, not today.
+- Subject is `FYI: ` plus the original subject, unchanged (historical em dashes kept).
+- One line at the top: "This is a copy of the email sent to Allie on Thursday, November 12, 2026."
+- **Every link is stripped.** The portal button and the plain-text portal URL become "Action links omitted from this copy." Flow A's "Reply to this email to respond to X directly" line is left out, since the copy's Reply-To is noreply.
+- To Bob only, BCC the admin address (`FYI_COPY_BCC`, same as `BCC_EMAIL`), From and Reply-To the noreply sender. Allie is on no line, so `WATCHER_CCS` never fires.
+- Per-email `checks` in the response (and a `FYI-COPY checks:` log line) assert To is only Bob, CC is empty, Allie is absent, and the bodies contain no URLs. A real send refuses to run if any check fails, and if any of the three requests can't be loaded nothing is sent.
+
+Sent state is KV `fyi-copy:<Request ID>` in the `RATE` namespace, no expiry. A stamped item is skipped and reported as already sent. Dry runs write nothing. The route never touches request stamps (`Created Email Sent At`, `Reminder Sent At`, ...) and never runs the cron flows.
+
+Call it with the usual `x-trigger-auth: $MANUAL_TRIGGER_AUTH` header and a curl User-Agent (`-A`), `POST .../run/fyi-copy?dry=1` to preview, the same URL without `dry=1` to send. No auth returns 403; any method other than POST returns 405.
+
 Replaces the Airtable Automations approach (which required a paid Team plan to enable Run-script).
 
 ---
