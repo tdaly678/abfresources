@@ -350,11 +350,12 @@ async function processNewRequests(cfg) {
         .filter(p => !sameEmail(p.email, teacherEmail) && !sameEmail(p.email, leaderEmail));
 
       const portalUrl = cfg.portalUrl + '/?tab=scheduling';
-      const details = { teacherName, leaderName, className, service, room, courseTitle, sundayDates, message, portalUrl, leaderEmail };
+      const kind = requestKind({ teacherEmail, teacherName, courseTitle, className });
+      const details = { teacherName, leaderName, className, service, room, courseTitle, sundayDates, message, portalUrl, leaderEmail, kind };
       const email = buildNewRequestEmail(details);
 
       if (cfg.dryRun) {
-        console.log('DRY_RUN A:', JSON.stringify({ to: teacherEmail, cc: planSingle(cfg, { to: teacherEmail }).cc, subject: email.subject, replyTo: email.replyTo?.email || null, fyi: coLeaders.map(p => p.email) }));
+        console.log('DRY_RUN A:', JSON.stringify({ gpv: kind.isGpv, to: teacherEmail, cc: planSingle(cfg, { to: teacherEmail }).cc, subject: email.subject, replyTo: email.replyTo?.email || null, fyi: coLeaders.map(p => p.email) }));
         // Dry run writes nothing (2026-11-30): stamping here used to mean the
         // real email never went out on the next live tick.
         sent++;
@@ -423,6 +424,7 @@ async function processStatusChanges(cfg) {
       const counterIds    = req.fields['Counter Sundays'] || [];
       const counterDates  = await fetchLinkedFieldValues(cfg, 'Sundays', counterIds, 'Date');
       const requestedDates = await fetchLinkedFieldValues(cfg, 'Sundays', req.fields['Requested Sundays'] || [], 'Date');
+      const kind = requestKind({ teacherEmail, teacherName, courseTitle, className });
 
       // Who actually just acted? Normally the teacher answers a pending
       // request and we tell the leader. But if the previously emailed status
@@ -460,7 +462,7 @@ async function processStatusChanges(cfg) {
           requestedDates,
           note: extractWithdrawNote(req.fields['Leader Message']),
           portalUrl: cfg.portalUrl + '/?tab=scheduling',
-          leaderEmail,
+          leaderEmail, kind,
         });
       } else if (leaderActed) {
         if (!teacherEmail) continue;
@@ -475,7 +477,7 @@ async function processStatusChanges(cfg) {
           agreedDates: requestedDates,
           leaderReply: extractLeaderReply(req.fields['Leader Message']),
           portalUrl: cfg.portalUrl + '/?tab=scheduling',
-          leaderEmail,
+          leaderEmail, kind,
         });
       } else {
         if (!leaderEmail) continue;
@@ -488,12 +490,13 @@ async function processStatusChanges(cfg) {
           teacherResp, requestedDates, counterDates,
           portalUrl: cfg.portalUrl + '/?tab=scheduling',
           replyTo: teacherNote ? personReplyTo(teacherEmail, teacherName) : null,
+          kind,
         });
       }
 
       if (cfg.dryRun) {
         const plan = planSingle(cfg, { to: toEmail, extraBccs: classLeaderBccs });
-        console.log('DRY_RUN B:', JSON.stringify({ to: toEmail, cc: plan.cc, status, leaderActed, subject: email.subject, replyTo: email.replyTo?.email || null, bccs: plan.bcc }));
+        console.log('DRY_RUN B:', JSON.stringify({ gpv: kind.isGpv, to: toEmail, cc: plan.cc, status, leaderActed, subject: email.subject, replyTo: email.replyTo?.email || null, bccs: plan.bcc }));
         sent++;
         continue;   // dry run writes nothing
       } else {
@@ -723,6 +726,7 @@ async function processPendingReminders(cfg, force) {
         ? counterDates : requestedDates;
 
       const daysWaiting = Math.floor((now - phaseStart) / 36e5 / 24);
+      const kind = requestKind({ teacherEmail, teacherName, courseTitle, className });
 
       // ── Close this out instead of nagging it? Two separate ways in. ──
       //
@@ -747,7 +751,7 @@ async function processPendingReminders(cfg, force) {
           reason: datesPassed ? 'dates' : 'unanswered',
           teacherName, teacherEmail, leaderName, leaderEmail,
           className, service, room, courseTitle,
-          sundayDates, daysWaiting,
+          sundayDates, daysWaiting, kind,
         });
         sent++;
         continue;
@@ -763,6 +767,7 @@ async function processPendingReminders(cfg, force) {
           leaderName, teacherName, className, service, room, courseTitle,
           requestedDates, counterDates, daysWaiting,
           portalUrl: cfg.portalUrl + '/?tab=scheduling',
+          kind,
         });
       } else {
         if (!teacherEmail) continue;
@@ -771,11 +776,12 @@ async function processPendingReminders(cfg, force) {
           teacherName, leaderName, className, service, room, courseTitle,
           sundayDates, daysPending: daysWaiting,
           portalUrl: cfg.portalUrl + '/?tab=scheduling',
+          kind,
         });
       }
 
       if (cfg.dryRun) {
-        console.log('DRY_RUN E:', JSON.stringify({ to: toEmail, cc: planSingle(cfg, { to: toEmail }).cc, status, subject: email.subject, daysWaiting }));
+        console.log('DRY_RUN E:', JSON.stringify({ gpv: kind.isGpv, to: toEmail, cc: planSingle(cfg, { to: toEmail }).cc, status, subject: email.subject, daysWaiting }));
         sent++;
         continue;   // dry run writes nothing, so the live nudge still goes out
       } else {
@@ -823,7 +829,7 @@ async function closeStaleRequest(cfg, req, p) {
 
   if (cfg.dryRun) {
     console.log('DRY_RUN E-close:', JSON.stringify({
-      request: label, reason, daysWaiting: p.daysWaiting,
+      request: label, reason, daysWaiting: p.daysWaiting, gpv: !!p.kind?.isGpv,
       to: recipients, cc: planRecipients(cfg, { to: recipients }).cc, subject: email.subject,
     }));
     return;
@@ -959,16 +965,21 @@ async function processUpcomingClassReminders(cfg, force, collect) {
       const leaderEmail  = leader?.fields?.Email;
       if (!teacherEmail || !leaderEmail) continue;
 
+      const fTeacherName = teacher?.fields?.Name || 'the teacher';
+      const fClassName   = cls?.fields?.Name || 'an ABF';
+      const fCourseTitle = (await fetchLinkedFieldValues(cfg, 'Courses', req.fields['Course'] || [], 'Title'))[0] || '';
+      const kind = requestKind({ teacherEmail, teacherName: fTeacherName, courseTitle: fCourseTitle, className: fClassName });
       const email = buildUpcomingClassEmail({
-        teacherName: teacher?.fields?.Name || 'the teacher',
+        teacherName: fTeacherName,
         leaderName:  leader?.fields?.Name || 'the ABF leader',
-        className:   cls?.fields?.Name || 'an ABF',
+        className:   fClassName,
         service:     cls?.fields?.Service || '',
         room:        cls?.fields?.Room || '',
-        courseTitle: (await fetchLinkedFieldValues(cfg, 'Courses', req.fields['Course'] || [], 'Title'))[0] || '',
+        courseTitle: fCourseTitle,
         sundayDates,
         daysUntil,
         portalUrl: cfg.portalUrl + '/?tab=scheduling',
+        kind,
       });
 
       // Everyone else who leads this ABF, plus the admin BCC.
@@ -981,7 +992,7 @@ async function processUpcomingClassReminders(cfg, force, collect) {
         // marker lives in KV rather than a column Tom can see in Airtable.
         const plan = planRecipients(cfg, { to: [teacherEmail, leaderEmail], bcc: bccs });
         const preview = {
-          request: req.fields['Request ID'] || req.id,
+          request: req.fields['Request ID'] || req.id, gpv: kind.isGpv,
           to: plan.to, cc: plan.cc, bccs: plan.bcc, daysUntil, firstIso,
           subject: email.subject,
           alreadySent: already || false,
@@ -2514,7 +2525,7 @@ function sundayRow(label, dates, opts) {
 
 /* Class / service / room / course — the "what is this actually about" rows
    shared by every scheduling email. */
-function requestRows({ className, service, room, courseTitle }) {
+function requestRows({ className, service, room, courseTitle, kind = TEACHING_KIND }) {
   // The Room field in Airtable already reads "Room A3", so prefixing it
   // unconditionally produced "Room Room A3" in every scheduling email between
   // 2026-08-06 and 2026-08-10. Only add the word when it isn't already there.
@@ -2526,7 +2537,7 @@ function requestRows({ className, service, room, courseTitle }) {
       value: className + (where ? ` (${where})` : ''),
       html: `<strong>${escapeHtml(className)}</strong>${where ? `<br><span style="font-size:13px;color:#6b6050;">${escapeHtml(where)}</span>` : ''}`,
     },
-    courseTitle ? { label: 'Course', value: courseTitle } : null,
+    courseTitle ? { label: kind.courseLabel, value: courseTitle } : null,
   ].filter(Boolean);
 }
 
@@ -2573,6 +2584,55 @@ function ministryDisplay(teacherName) {
   return MINISTRY_DISPLAY[String(teacherName || '').trim().toLowerCase()] || null;
 }
 
+/* ─── Request kind: teaching request vs Global Partner Visit (2026-11-30) ───
+   Global Partner Visit requests go to the LEFC Mobilization ministry account
+   and used to read exactly like teaching requests ("Teaching request: ...",
+   "asked you to teach in ..."). Every scheduling builder takes a `kind` from
+   requestKind() and pulls its request-type wording from it, so all flows
+   (A, B, E, auto close, F) stay consistent. Builders default to TEACHING_KIND
+   when no kind is passed: /run/fyi-copy relies on that and is unchanged.
+   Requests.Status/Course have no dedicated "visit" field, so detection is:
+     • the Teacher is the Mobilization account (email or record Name), or
+     • the course title or class name starts with "Global Partner Visit".
+   GPV text deliberately avoids em dashes. Keep GPV_TEACHER_EMAILS in sync with
+   MINISTRY_ACCOUNTS in index.html and WATCHER_CCS in wrangler.toml. */
+const GPV_TEACHER_EMAILS = ['a.garver@lefc.net'];
+const GPV_TEACHER_NAMES = ['lefc mobilization'];
+const GPV_NAME_RE = /^\s*global partner visit/i;
+
+const TEACHING_KIND = {
+  isGpv: false,
+  courseLabel: 'Course',
+};
+
+const GPV_KIND = {
+  isGpv: true,
+  noun: 'Global Partner Visit request',          // "your Global Partner Visit request"
+  subjectPrefix: 'Global Partner Visit request', // Flow A subject
+  visitIn: cls => `a Global Partner Visit in ${cls}`,
+  theVisitIn: cls => `the Global Partner Visit in ${cls}`,
+  askVerb: cls => `schedule a Global Partner Visit in ${cls}`, // "asked you to ..."
+  courseLabel: 'Visit',
+};
+
+function isGpvRequest({ teacherEmail, teacherName, courseTitle, className } = {}) {
+  const email = String(teacherEmail || '').trim().toLowerCase();
+  const name = String(teacherName || '').trim().toLowerCase();
+  return GPV_TEACHER_EMAILS.includes(email)
+    || GPV_TEACHER_NAMES.includes(name)
+    || GPV_NAME_RE.test(String(courseTitle || ''))
+    || GPV_NAME_RE.test(String(className || ''));
+}
+
+function requestKind(p) {
+  return isGpvRequest(p) ? GPV_KIND : TEACHING_KIND;
+}
+
+// Greeting for a ministry account on a GPV email; plain name otherwise.
+function kindGreeting(kind, teacherName) {
+  return (kind.isGpv && ministryDisplay(teacherName)?.greeting) || teacherName;
+}
+
 // Subject date text: "Dec 6, 2026", "Dec 6 & 13, 2026", "Dec 13; Jan 3, 2027".
 function requestSubjectDates(sundayDates) {
   return fmtSundaysCompact(sundayDates, true);
@@ -2607,12 +2667,16 @@ function messageBlock(leaderName, message) {
   };
 }
 
-function buildNewRequestEmail({ teacherName, leaderName, className, service, room, courseTitle, sundayDates, message, portalUrl, leaderEmail }) {
+function buildNewRequestEmail({ teacherName, leaderName, className, service, room, courseTitle, sundayDates, message, portalUrl, leaderEmail, kind = TEACHING_KIND }) {
   const dates = requestSubjectDates(sundayDates);
-  const subject = `Teaching request: ${className}${dates ? `, ${dates}` : ''} (from ${leaderName})`;
+  const subject = `${kind.isGpv ? kind.subjectPrefix : 'Teaching request'}: ${className}${dates ? `, ${dates}` : ''} (from ${leaderName})`;
   const greet = ministryDisplay(teacherName)?.greeting || teacherName;
+  const askPlain = kind.isGpv ? kind.askVerb(className) : `teach in ${className}`;
+  const askHtml = kind.isGpv
+    ? `schedule a Global Partner Visit in <strong>${escapeHtml(className)}</strong>`
+    : `teach in <strong>${escapeHtml(className)}</strong>`;
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
+    ...requestRows({ className, service, room, courseTitle, kind }),
     sundayRow('Sundays', sundayDates),
   ];
   const msg = messageBlock(leaderName, message);
@@ -2621,7 +2685,7 @@ function buildNewRequestEmail({ teacherName, leaderName, className, service, roo
   const rl = replyLine(replyTo);
   const plain = `Hi ${greet},
 
-${leaderName} just asked you to teach in ${className}.
+${leaderName} just asked you to ${askPlain}.
 
 ${detailsPlain(rows)}
 ${msg.plain}${rl.plain}
@@ -2631,7 +2695,7 @@ ${portalUrl}
 ABF Scheduling`;
   const html = brandShell(`
   <p>Hi <strong>${escapeHtml(greet)}</strong>,</p>
-  <p><strong>${escapeHtml(leaderName)}</strong> just asked you to teach in <strong>${escapeHtml(className)}</strong>.</p>
+  <p><strong>${escapeHtml(leaderName)}</strong> just asked you to ${askHtml}.</p>
   ${detailsHtml(rows)}
   ${msg.html}
   ${rl.html}
@@ -2643,21 +2707,23 @@ ABF Scheduling`;
 /* The co-leader copy of a new request (2026-11-23). Same facts as the
    teacher's email, but it opens by saying it's an FYI, who the request went
    to, and why this person got it. No call to action. */
-function buildCoLeaderFyiEmail({ recipientName, teacherName, leaderName, className, service, room, courseTitle, sundayDates, message, portalUrl, leaderEmail }) {
+function buildCoLeaderFyiEmail({ recipientName, teacherName, leaderName, className, service, room, courseTitle, sundayDates, message, portalUrl, leaderEmail, kind = TEACHING_KIND }) {
   const dates = requestSubjectDates(sundayDates);
   const who = ministryDisplay(teacherName)?.who || teacherName;
   const whoShort = ministryDisplay(teacherName)?.subject || teacherName;
-  const subject = `FYI: ${leaderName} sent a ${className} teaching request to ${whoShort}${dates ? `, ${dates}` : ''}`;
+  const subject = `FYI: ${leaderName} sent a ${className} ${kind.isGpv ? kind.noun : 'teaching request'} to ${whoShort}${dates ? `, ${dates}` : ''}`;
   const days = sortedDays(sundayDates);
   const onDates = days.length === 1 ? ` on ${fmtSundayLong(isoOf(days[0]))}`
     : days.length > 1 ? ` on ${days.length} Sundays (${fmtSundaysCompact(sundayDates, false)})` : '';
   const what = courseTitle ? `"${courseTitle}" ` : '';
-  const lead = `FYI: ${leaderName} asked ${who} to teach ${what}in ${className}${onDates}.`;
+  const lead = kind.isGpv
+    ? `FYI: ${leaderName} asked ${who} to ${kind.askVerb(className)}${courseTitle ? ` (${courseTitle})` : ''}${onDates}.`
+    : `FYI: ${leaderName} asked ${who} to teach ${what}in ${className}${onDates}.`;
   const why = `You're getting this because you lead ${className}. No action needed. The request went to ${who}, not to you, and ${leaderName} will hear back when they respond.`;
   const rows = [
     { label: 'Sent to', value: who },
     { label: 'Sent by', value: leaderName },
-    ...requestRows({ className, service, room, courseTitle }),
+    ...requestRows({ className, service, room, courseTitle, kind }),
     sundayRow('Sundays', sundayDates),
   ];
   const msg = messageBlock(leaderName, message);
@@ -2689,20 +2755,24 @@ ABF Scheduling`;
   return { subject, plain, html, replyTo };
 }
 
-function buildStatusChangeEmail({ leaderName, teacherName, className, service, room, courseTitle, status, teacherResp, requestedDates, counterDates, portalUrl, replyTo = null }) {
+function buildStatusChangeEmail({ leaderName, teacherName, className, service, room, courseTitle, status, teacherResp, requestedDates, counterDates, portalUrl, replyTo = null, kind = TEACHING_KIND }) {
   const countered = status === 'Counter-Proposed' && (counterDates || []).length > 0;
   const accent = status === 'Accepted' ? '#524B30' : status === 'Declined' ? '#AA3B24' : '#3F5765';
 
   // A counter-proposal is the one case where "X counter-proposed your request"
   // tells the reader nothing actionable. Say what they suggested instead.
-  const subject = countered
+  const subject = kind.isGpv
+    ? (countered
+      ? `${teacherName} suggested different Sundays for your ${kind.noun}, ${className}, ${fmtSundaysCompact(counterDates, true)}`
+      : `${teacherName} ${status.toLowerCase()} your ${kind.noun}, ${className}`)
+    : countered
     ? `${teacherName} suggested different Sundays for ${className} — ${fmtSundaysCompact(counterDates, true)}`
     : `${teacherName} ${status.toLowerCase()} your teaching request — ${className}`;
 
   // On a counter-proposal the whole point is the contrast between what you
   // asked for and what they're offering, so show both, old one struck through.
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
+    ...requestRows({ className, service, room, courseTitle, kind }),
     countered
       ? sundayRow('You asked for', requestedDates, { struck: true })
       : sundayRow('Sundays', requestedDates),
@@ -2710,8 +2780,18 @@ function buildStatusChangeEmail({ leaderName, teacherName, className, service, r
   ].filter(Boolean);
 
   const lead = countered
-    ? `${teacherName} can't do the Sundays you asked for in ${className}, and suggested a different set instead.`
-    : `${teacherName} responded "${status}" to your request to teach in ${className}.`;
+    ? (kind.isGpv
+      ? `${teacherName} can't do the Sundays you requested for ${kind.theVisitIn(className)}, and suggested a different set instead.`
+      : `${teacherName} can't do the Sundays you asked for in ${className}, and suggested a different set instead.`)
+    : (kind.isGpv
+      ? `${teacherName} responded "${status}" to your request for ${kind.visitIn(className)}.`
+      : `${teacherName} responded "${status}" to your request to teach in ${className}.`);
+  const requestToHtml = kind.isGpv
+    ? `your request for a Global Partner Visit in <strong>${escapeHtml(className)}</strong>`
+    : `your request to teach in <strong>${escapeHtml(className)}</strong>`;
+  const forClassHtml = kind.isGpv
+    ? `your Global Partner Visit in <strong>${escapeHtml(className)}</strong>`
+    : `<strong>${escapeHtml(className)}</strong>`;
 
   const rl = replyLine(replyTo);
   const plain = `Hi ${leaderName},
@@ -2728,44 +2808,50 @@ ${countered
   : `Open the portal to see the full request:`}
 ${portalUrl}
 
-— ABF Scheduling`;
+${kind.isGpv ? '' : '— '}ABF Scheduling`;
 
   const html = brandShell(`
   <p>Hi <strong>${escapeHtml(leaderName)}</strong>,</p>
   ${countered
-    ? `<p><strong>${escapeHtml(teacherName)}</strong> <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">suggested different Sundays</span> for <strong>${escapeHtml(className)}</strong>.</p>`
-    : `<p><strong>${escapeHtml(teacherName)}</strong> responded <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(status)}</span> to your request to teach in <strong>${escapeHtml(className)}</strong>.</p>`}
+    ? `<p><strong>${escapeHtml(teacherName)}</strong> <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">suggested different Sundays</span> for ${forClassHtml}.</p>`
+    : `<p><strong>${escapeHtml(teacherName)}</strong> responded <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(status)}</span> to ${requestToHtml}.</p>`}
   ${detailsHtml(rows, accent)}
   <p style="margin-top:18px;"><strong>Their note:</strong></p>
   <p style="background:#faf7ef;border-left:3px solid ${accent};padding:10px 14px;margin:6px 0 18px;">${escapeHtml(teacherResp).replace(/\n/g, '<br>')}</p>
   ${rl.html}
-  ${countered ? `<p style="font-size:13px;color:#6b6050;">Nothing is booked yet — the request is waiting on you to accept or decline these dates.</p>` : ''}
+  ${countered ? `<p style="font-size:13px;color:#6b6050;">Nothing is booked yet${kind.isGpv ? '. The' : ' — the'} request is waiting on you to accept or decline these dates.</p>` : ''}
   <p style="margin-top:22px;">${ctaButton(countered ? 'Accept or decline these Sundays' : 'Open the portal', portalUrl)}</p>`);
   return { subject, plain, html, replyTo };
 }
 
 /* Nudge for the other direction: the teacher countered with different
    Sundays and the leader hasn't answered yet. (added 2026-08-06) */
-function buildLeaderReminderEmail({ leaderName, teacherName, className, service, room, courseTitle, requestedDates, counterDates, daysWaiting, portalUrl }) {
-  const subject = `Reminder: ${teacherName} suggested different Sundays for ${className} — ${fmtSundaysCompact(counterDates, true)}`;
+function buildLeaderReminderEmail({ leaderName, teacherName, className, service, room, courseTitle, requestedDates, counterDates, daysWaiting, portalUrl, kind = TEACHING_KIND }) {
+  const subject = kind.isGpv
+    ? `Reminder: ${teacherName} suggested different Sundays for your ${kind.noun}, ${className}, ${fmtSundaysCompact(counterDates, true)}`
+    : `Reminder: ${teacherName} suggested different Sundays for ${className} — ${fmtSundaysCompact(counterDates, true)}`;
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
+    ...requestRows({ className, service, room, courseTitle, kind }),
     (requestedDates || []).length ? sundayRow('You asked for', requestedDates, { struck: true }) : null,
     sundayRow('They suggest', counterDates),
   ].filter(Boolean);
   const plain = `Hi ${leaderName},
 
-Just a friendly nudge — ${teacherName} suggested different Sundays for ${className} ${daysWaiting} days ago, and the request is still waiting on you.
+${kind.isGpv
+  ? `Just a friendly nudge: ${teacherName} suggested different Sundays for your Global Partner Visit in ${className} ${daysWaiting} days ago, and the request is still waiting on you.`
+  : `Just a friendly nudge — ${teacherName} suggested different Sundays for ${className} ${daysWaiting} days ago, and the request is still waiting on you.`}
 
 ${detailsPlain(rows)}
 
 Nothing is booked until you accept. Open the portal to accept or decline these dates:
 ${portalUrl}
 
-— ABF Scheduling`;
+${kind.isGpv ? '' : '— '}ABF Scheduling`;
   const html = brandShell(`
   <p>Hi <strong>${escapeHtml(leaderName)}</strong>,</p>
-  <p>Just a friendly nudge &mdash; <strong>${escapeHtml(teacherName)}</strong> suggested different Sundays for <strong>${escapeHtml(className)}</strong> <strong>${daysWaiting} days</strong> ago, and the request is still waiting on you.</p>
+  ${kind.isGpv
+    ? `<p>Just a friendly nudge: <strong>${escapeHtml(teacherName)}</strong> suggested different Sundays for your Global Partner Visit in <strong>${escapeHtml(className)}</strong> <strong>${daysWaiting} days</strong> ago, and the request is still waiting on you.</p>`
+    : `<p>Just a friendly nudge &mdash; <strong>${escapeHtml(teacherName)}</strong> suggested different Sundays for <strong>${escapeHtml(className)}</strong> <strong>${daysWaiting} days</strong> ago, and the request is still waiting on you.</p>`}
   ${detailsHtml(rows, '#3F5765')}
   <p>Nothing is booked until you accept. A quick yes or no lets ${escapeHtml(String(teacherName).split(' ')[0])} know where things stand.</p>
   <p style="margin-top:22px;">${ctaButton('Accept or decline these Sundays', portalUrl)}</p>`);
@@ -2776,34 +2862,43 @@ ${portalUrl}
    the teacher. Without it, the only email on a counter-proposal resolution
    went back to the leader who had just clicked the button, and the teacher
    was never told the outcome. (added 2026-08-06) */
-function buildCounterResolvedEmail({ teacherName, leaderName, className, service, room, courseTitle, status, agreedDates, leaderReply, portalUrl, leaderEmail }) {
+function buildCounterResolvedEmail({ teacherName, leaderName, className, service, room, courseTitle, status, agreedDates, leaderReply, portalUrl, leaderEmail, kind = TEACHING_KIND }) {
   const accepted = status === 'Accepted';
   const accent = accepted ? '#524B30' : '#AA3B24';
   const compactShort = fmtSundaysCompact(agreedDates, true);
-  const subject = accepted
+  const subject = kind.isGpv
+    ? (accepted
+      ? `Confirmed: Global Partner Visit in ${className}${compactShort ? `, ${compactShort}` : ''}`
+      : `${leaderName} declined the Sundays you suggested for the Global Partner Visit in ${className}`)
+    : accepted
     ? `Confirmed: you're teaching ${className}${compactShort ? ` — ${compactShort}` : ''}`
     : `${leaderName} declined the Sundays you suggested for ${className}`;
+  const greet = kindGreeting(kind, teacherName);
+  const forWhat = kind.isGpv ? kind.theVisitIn(className) : className;
+  const forWhatHtml = kind.isGpv
+    ? `the Global Partner Visit in <strong>${escapeHtml(className)}</strong>`
+    : `<strong>${escapeHtml(className)}</strong>`;
 
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
-    accepted ? sundayRow("You're scheduled for", agreedDates) : null,
+    ...requestRows({ className, service, room, courseTitle, kind }),
+    accepted ? sundayRow(kind.isGpv ? 'Visit scheduled for' : "You're scheduled for", agreedDates) : null,
   ].filter(Boolean);
 
   const replyTo = leaderReply ? personReplyTo(leaderEmail, leaderName) : null;
   const rl = replyLine(replyTo);
   const replyPlain = leaderReply ? `\n${leaderName}'s note:\n${leaderReply}\n${rl.plain}` : '';
-  const plain = `Hi ${teacherName},
+  const plain = `Hi ${greet},
 
 ${accepted
-  ? `${leaderName} accepted the Sundays you suggested for ${className}. You're on the schedule.`
-  : `${leaderName} declined the Sundays you suggested for ${className}, so this request is now closed. Nothing has been added to your schedule.`}
+  ? `${leaderName} accepted the Sundays you suggested for ${forWhat}. You're on the schedule.`
+  : `${leaderName} declined the Sundays you suggested for ${forWhat}, so this request is now closed. Nothing has been added to your schedule.`}
 
 ${detailsPlain(rows)}
 ${replyPlain}
 Open the portal to see the full request:
 ${portalUrl}
 
-— ABF Scheduling`;
+${kind.isGpv ? '' : '— '}ABF Scheduling`;
 
   const replyHtml = leaderReply
     ? `<p style="margin-top:18px;"><strong>${escapeHtml(leaderName)}'s note:</strong></p>
@@ -2811,8 +2906,8 @@ ${portalUrl}
        ${rl.html}`
     : '';
   const html = brandShell(`
-  <p>Hi <strong>${escapeHtml(teacherName)}</strong>,</p>
-  <p><strong>${escapeHtml(leaderName)}</strong> <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">${accepted ? 'accepted' : 'declined'}</span> the Sundays you suggested for <strong>${escapeHtml(className)}</strong>.${accepted ? " You're on the schedule." : ' This request is now closed — nothing has been added to your schedule.'}</p>
+  <p>Hi <strong>${escapeHtml(greet)}</strong>,</p>
+  <p><strong>${escapeHtml(leaderName)}</strong> <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">${accepted ? 'accepted' : 'declined'}</span> the Sundays you suggested for ${forWhatHtml}.${accepted ? " You're on the schedule." : (kind.isGpv ? ' This request is now closed. Nothing has been added to your schedule.' : ' This request is now closed — nothing has been added to your schedule.')}</p>
   ${detailsHtml(rows, accent)}
   ${replyHtml}
   <p style="margin-top:22px;">${ctaButton('Open the portal', portalUrl)}</p>`);
@@ -2821,19 +2916,24 @@ ${portalUrl}
 
 /* The leader withdrew a request the teacher hadn't answered yet. Goes to
    the teacher. (added 2026-11-02) */
-function buildWithdrawnEmail({ teacherName, leaderName, className, service, room, courseTitle, requestedDates, note, portalUrl, leaderEmail }) {
+function buildWithdrawnEmail({ teacherName, leaderName, className, service, room, courseTitle, requestedDates, note, portalUrl, leaderEmail, kind = TEACHING_KIND }) {
   const accent = '#6b6050';
-  const subject = `${leaderName} withdrew their teaching request for ${className}`;
+  const subject = `${leaderName} withdrew their ${kind.isGpv ? kind.noun : 'teaching request'} for ${className}`;
+  const greet = kindGreeting(kind, teacherName);
+  const requestFor = kind.isGpv ? `request for ${kind.visitIn(className)}` : `request for you to teach in ${className}`;
+  const requestForHtml = kind.isGpv
+    ? `request for a Global Partner Visit in <strong>${escapeHtml(className)}</strong>`
+    : `request for you to teach in <strong>${escapeHtml(className)}</strong>`;
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
+    ...requestRows({ className, service, room, courseTitle, kind }),
     sundayRow('Sundays', requestedDates, { struck: true }),
   ];
   const replyTo = note ? personReplyTo(leaderEmail, leaderName) : null;
   const rl = replyLine(replyTo);
   const notePlain = note ? `\n${leaderName}'s note:\n${note}\n${rl.plain}` : '';
-  const plain = `Hi ${teacherName},
+  const plain = `Hi ${greet},
 
-${leaderName} withdrew their request for you to teach in ${className}. There's nothing you need to do, and nothing was added to your schedule.
+${leaderName} withdrew their ${requestFor}. There's nothing you need to do, and nothing was added to your schedule.
 
 ${detailsPlain(rows)}
 ${notePlain}
@@ -2847,8 +2947,8 @@ ABF Scheduling`;
        ${rl.html}`
     : '';
   const html = brandShell(`
-  <p>Hi <strong>${escapeHtml(teacherName)}</strong>,</p>
-  <p><strong>${escapeHtml(leaderName)}</strong> <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">withdrew</span> their request for you to teach in <strong>${escapeHtml(className)}</strong>. There's nothing you need to do, and nothing was added to your schedule.</p>
+  <p>Hi <strong>${escapeHtml(greet)}</strong>,</p>
+  <p><strong>${escapeHtml(leaderName)}</strong> <span style="color:${accent};font-weight:700;text-transform:uppercase;letter-spacing:.04em;">withdrew</span> their ${requestForHtml}. There's nothing you need to do, and nothing was added to your schedule.</p>
   ${detailsHtml(rows, accent)}
   ${noteHtml}
   <p style="font-size:13px;color:#6b6050;">Thank you for being willing to serve.</p>
@@ -2926,30 +3026,41 @@ ${resultsUrl}
   return { subject, plain, html };
 }
 
-function buildReminderEmail({ teacherName, leaderName, className, service, room, courseTitle, sundayDates, daysPending, portalUrl }) {
+function buildReminderEmail({ teacherName, leaderName, className, service, room, courseTitle, sundayDates, daysPending, portalUrl, kind = TEACHING_KIND }) {
   const compactShort = fmtSundaysCompact(sundayDates, true);
-  const subject = `Reminder: ${leaderName} is waiting on you — ${className}${compactShort ? `, ${compactShort}` : ''}`;
+  const subject = kind.isGpv
+    ? `Reminder: ${leaderName} is waiting on your ${kind.noun}, ${className}${compactShort ? `, ${compactShort}` : ''}`
+    : `Reminder: ${leaderName} is waiting on you — ${className}${compactShort ? `, ${compactShort}` : ''}`;
+  const greet = kindGreeting(kind, teacherName);
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
+    ...requestRows({ className, service, room, courseTitle, kind }),
     sundayRow('Requested Sundays', sundayDates),
   ];
-  const plain = `Hi ${teacherName},
+  const plain = `Hi ${greet},
 
-Just a friendly nudge — ${leaderName}'s request for you to teach in ${className} has been waiting ${daysPending} days for a response.
+${kind.isGpv
+  ? `Just a friendly nudge: ${leaderName}'s request for ${kind.visitIn(className)} has been waiting ${daysPending} days for a response.`
+  : `Just a friendly nudge — ${leaderName}'s request for you to teach in ${className} has been waiting ${daysPending} days for a response.`}
 
 ${detailsPlain(rows)}
 
-Even if the answer is "not this time," a quick decline helps ${leaderName} plan and ask someone else. You can also suggest different Sundays if these don't work.
+${kind.isGpv
+  ? `Even if the answer is "not this time," a quick decline helps ${leaderName} plan. You can also suggest different Sundays if these don't work.`
+  : `Even if the answer is "not this time," a quick decline helps ${leaderName} plan and ask someone else. You can also suggest different Sundays if these don't work.`}
 
 Open the portal to respond:
 ${portalUrl}
 
-— ABF Scheduling`;
+${kind.isGpv ? '' : '— '}ABF Scheduling`;
   const html = brandShell(`
-  <p>Hi <strong>${escapeHtml(teacherName)}</strong>,</p>
-  <p>Just a friendly nudge &mdash; <strong>${escapeHtml(leaderName)}</strong>'s request for you to teach in <strong>${escapeHtml(className)}</strong> has been waiting <strong>${daysPending} days</strong> for a response.</p>
+  <p>Hi <strong>${escapeHtml(greet)}</strong>,</p>
+  ${kind.isGpv
+    ? `<p>Just a friendly nudge: <strong>${escapeHtml(leaderName)}</strong>'s request for a Global Partner Visit in <strong>${escapeHtml(className)}</strong> has been waiting <strong>${daysPending} days</strong> for a response.</p>`
+    : `<p>Just a friendly nudge &mdash; <strong>${escapeHtml(leaderName)}</strong>'s request for you to teach in <strong>${escapeHtml(className)}</strong> has been waiting <strong>${daysPending} days</strong> for a response.</p>`}
   ${detailsHtml(rows)}
-  <p>Even if the answer is &ldquo;not this time,&rdquo; a quick decline helps ${escapeHtml(leaderName)} plan and ask someone else &mdash; and you can suggest different Sundays if these don't work.</p>
+  ${kind.isGpv
+    ? `<p>Even if the answer is &ldquo;not this time,&rdquo; a quick decline helps ${escapeHtml(leaderName)} plan, and you can suggest different Sundays if these don't work.</p>`
+    : `<p>Even if the answer is &ldquo;not this time,&rdquo; a quick decline helps ${escapeHtml(leaderName)} plan and ask someone else &mdash; and you can suggest different Sundays if these don't work.</p>`}
   <p style="margin-top:22px;">${ctaButton('Open the portal to respond', portalUrl)}</p>`);
   return { subject, plain, html };
 }
@@ -2958,16 +3069,24 @@ ${portalUrl}
    as the one-month heads-up: the useful next step belongs to the leader, but
    the teacher should know the ask is off their plate and the nudges have
    stopped. Names both rather than assuming a single "you". (added 2026-09-24) */
-function buildRequestClosedEmail({ reason, teacherName, leaderName, className, service, room, courseTitle, sundayDates, daysWaiting, portalUrl }) {
+function buildRequestClosedEmail({ reason, teacherName, leaderName, className, service, room, courseTitle, sundayDates, daysWaiting, portalUrl, kind = TEACHING_KIND }) {
   const compactShort = fmtSundaysCompact(sundayDates, true);
-  const subject = `Closed: ${leaderName}'s teaching request for ${className}${compactShort ? `, ${compactShort}` : ''}`;
+  const subject = `Closed: ${leaderName}'s ${kind.isGpv ? kind.noun : 'teaching request'} for ${className}${compactShort ? `, ${compactShort}` : ''}`;
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
+    ...requestRows({ className, service, room, courseTitle, kind }),
     sundayRow('Requested Sundays', sundayDates),
   ];
+  const what = kind.isGpv ? `this ${kind.noun}` : 'this request';
+  const What = what.charAt(0).toUpperCase() + what.slice(1);
   const why = reason === 'dates'
-    ? `The Sundays in this request have started to pass without an answer, so it has been closed out.`
-    : `This request went ${daysWaiting} days without an answer, so after ${REMINDER_MAX} reminders it has been closed out automatically.`;
+    ? `The Sundays in ${what} have started to pass without an answer, so it has been closed out.`
+    : `${What} went ${daysWaiting} days without an answer, so after ${REMINDER_MAX} reminders it has been closed out automatically.`;
+  const nextPlain = kind.isGpv
+    ? `${leaderName}, if ${className} would still like a Global Partner Visit, the quickest path is a fresh request in the portal on another Sunday the Global Partner Visits team has open.`
+    : `${leaderName} — if this class still needs a teacher, the quickest path is a fresh request in the portal: either back to ${teacherName} on dates that work better, or to someone else with open Sundays.`;
+  const nextHtml = kind.isGpv
+    ? `<strong>${escapeHtml(leaderName)}</strong>, if ${escapeHtml(className)} would still like a Global Partner Visit, the quickest path is a fresh request in the portal on another Sunday the Global Partner Visits team has open.`
+    : `<strong>${escapeHtml(leaderName)}</strong> &mdash; if this class still needs a teacher, the quickest path is a fresh request in the portal: either back to ${escapeHtml(teacherName)} on dates that work better, or to someone else with open Sundays.`;
 
   const plain = `${why}
 
@@ -2975,16 +3094,16 @@ ${detailsPlain(rows)}
 
 Nothing is scheduled and no reply is needed. ${teacherName} won't get any more reminders about it.
 
-${leaderName} — if this class still needs a teacher, the quickest path is a fresh request in the portal: either back to ${teacherName} on dates that work better, or to someone else with open Sundays.
+${nextPlain}
 
 ${portalUrl}
 
-— ABF Scheduling`;
+${kind.isGpv ? '' : '— '}ABF Scheduling`;
   const html = brandShell(`
   <p>${escapeHtml(why)}</p>
   ${detailsHtml(rows)}
   <p>Nothing is scheduled and no reply is needed. <strong>${escapeHtml(teacherName)}</strong> won't get any more reminders about it.</p>
-  <p><strong>${escapeHtml(leaderName)}</strong> &mdash; if this class still needs a teacher, the quickest path is a fresh request in the portal: either back to ${escapeHtml(teacherName)} on dates that work better, or to someone else with open Sundays.</p>
+  <p>${nextHtml}</p>
   <p style="margin-top:22px;">${ctaButton('Open the portal', portalUrl)}</p>`);
   return { subject, plain, html };
 }
@@ -3003,22 +3122,26 @@ function horizonLabel(days) {
   return `${days} days out`;
 }
 
-function buildUpcomingClassEmail({ teacherName, leaderName, className, service, room, courseTitle, sundayDates, daysUntil, portalUrl }) {
+function buildUpcomingClassEmail({ teacherName, leaderName, className, service, room, courseTitle, sundayDates, daysUntil, portalUrl, kind = TEACHING_KIND }) {
   const all = sortedDays(sundayDates);
   const first = all[0], last = all[all.length - 1];
   const firstLong = first ? fmtSundayLong(isoOf(first)) : '';
   const lastLong = last ? fmtSundayLong(isoOf(last)) : '';
   const compactShort = fmtSundaysCompact(sundayDates, true);
   const horizon = horizonLabel(daysUntil);
-  const teacherFirst = String(teacherName).split(' ')[0];
+  const teacherFirst = kind.isGpv
+    ? kindGreeting(kind, teacherName)
+    : String(teacherName).split(' ')[0];
   const leaderFirst  = String(leaderName).split(' ')[0];
   const many = sortedDays(sundayDates).length > 1;
 
-  const subject = `${horizon}: ${teacherName} is teaching ${className}${compactShort ? ` — ${compactShort}` : ''}`;
+  const subject = kind.isGpv
+    ? `${horizon}: Global Partner Visit in ${className}${compactShort ? `, ${compactShort}` : ''}`
+    : `${horizon}: ${teacherName} is teaching ${className}${compactShort ? ` — ${compactShort}` : ''}`;
 
   const rows = [
-    ...requestRows({ className, service, room, courseTitle }),
-    { label: 'Teacher', value: teacherName },
+    ...requestRows({ className, service, room, courseTitle, kind }),
+    { label: kind.isGpv ? 'Scheduled with' : 'Teacher', value: teacherName },
     sundayRow(many ? 'Sundays' : 'Sunday', sundayDates),
   ];
 
@@ -3030,18 +3153,22 @@ function buildUpcomingClassEmail({ teacherName, leaderName, className, service, 
 
   const plain = `Hi ${teacherFirst} and ${leaderFirst},
 
-A friendly reminder that ${teacherName} is scheduled to teach in ${className}, ${span}.
+${kind.isGpv
+  ? `A friendly reminder that a Global Partner Visit is scheduled in ${className}, ${span}.`
+  : `A friendly reminder that ${teacherName} is scheduled to teach in ${className}, ${span}.`}
 
 ${detailsPlain(rows)}
 
 Reply to this email and you'll reach each other. The full request is in the portal:
 ${portalUrl}
 
-— ABF Scheduling`;
+${kind.isGpv ? '' : '— '}ABF Scheduling`;
 
   const html = brandShell(`
   <p>Hi <strong>${escapeHtml(teacherFirst)}</strong> and <strong>${escapeHtml(leaderFirst)}</strong>,</p>
-  <p>A friendly reminder that <strong>${escapeHtml(teacherName)}</strong> is scheduled to teach in <strong>${escapeHtml(className)}</strong>, ${escapeHtml(span)}.</p>
+  ${kind.isGpv
+    ? `<p>A friendly reminder that a <strong>Global Partner Visit</strong> is scheduled in <strong>${escapeHtml(className)}</strong>, ${escapeHtml(span)}.</p>`
+    : `<p>A friendly reminder that <strong>${escapeHtml(teacherName)}</strong> is scheduled to teach in <strong>${escapeHtml(className)}</strong>, ${escapeHtml(span)}.</p>`}
   ${detailsHtml(rows, '#524B30')}
   <p style="font-size:13px;color:#6b6050;">You're both on this email, so a reply reaches each other.</p>
   <p style="margin-top:22px;">${ctaButton('Open the portal', portalUrl)}</p>`);

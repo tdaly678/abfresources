@@ -34,7 +34,25 @@ Today's one entry: **Allie Garver** (Global Partner Visits, the `LEFC Mobilizati
 - Dedupe order is To, then CC, then BCC: an address on To is not repeated, and anything on CC is removed from BCC.
 - If the watched address is only on BCC (never To), the watcher is **not** added, because a visible CC would reveal a hidden recipient. The worker logs `WATCHER skip:` instead.
 - Live sends that apply a watcher log `WATCHER cc:` with the To/CC addresses and subject, so `wrangler tail -c wrangler.toml` shows it working.
-- **Keep in sync:** the key must equal the `Email` on the watched person's Teachers record in Airtable (matched case-insensitively). If Allie's address or the Mobilization coordinator changes, update this var, `MINISTRY_DISPLAY` in `src/index.js`, and `MINISTRY_ACCOUNTS` (plus the Home carousel `.hc-visitlist`) in index.html together, then redeploy.
+- **Keep in sync:** the key must equal the `Email` on the watched person's Teachers record in Airtable (matched case-insensitively). If Allie's address or the Mobilization coordinator changes, update this var, `MINISTRY_DISPLAY` and `GPV_TEACHER_EMAILS` in `src/index.js`, and `MINISTRY_ACCOUNTS` (plus the Home carousel `.hc-visitlist`) in index.html together, then redeploy.
+
+### Global Partner Visit wording (added 2026-11-30)
+
+Requests to the Global Partner Visits account are labeled as **Global Partner Visit requests**, not teaching requests, in every scheduling flow. `requestKind()` in `src/index.js` decides once per request and each builder takes the result as `kind` (default `TEACHING_KIND`). A request counts as GPV when the Teacher's email is `a.garver@lefc.net` (`GPV_TEACHER_EMAILS`), the Teacher record is named `LEFC Mobilization`, or the course title or class name starts with "Global Partner Visit". There is no dedicated Airtable field. Elder visits keep the teaching wording.
+
+| Flow | GPV subject (example) |
+|---|---|
+| A new request | `Global Partner Visit request: Koinonia, Dec 6, 2026 (from Scott Galen)` (body: "asked you to schedule a Global Partner Visit in Koinonia") |
+| A co-leader FYI | `FYI: Scott Galen sent a Koinonia Global Partner Visit request to the Global Partner Visits team, Dec 6, 2026` |
+| B response to leader | `LEFC Mobilization accepted your Global Partner Visit request, Koinonia` (counter: `... suggested different Sundays for your Global Partner Visit request, Koinonia, Dec 13, 2026`) |
+| B counter resolved | `Confirmed: Global Partner Visit in Koinonia, Dec 13, 2026` / `Scott Galen declined the Sundays you suggested for the Global Partner Visit in Koinonia` |
+| B withdrawn | `Scott Galen withdrew their Global Partner Visit request for Koinonia` |
+| E pending reminder | `Reminder: Scott Galen is waiting on your Global Partner Visit request, Koinonia, Dec 6, 2026` |
+| E counter reminder | `Reminder: LEFC Mobilization suggested different Sundays for your Global Partner Visit request, Koinonia, Dec 13, 2026` |
+| E auto close | `Closed: Scott Galen's Global Partner Visit request for Koinonia, Dec 6, 2026` |
+| F heads-up | `One month out: Global Partner Visit in Koinonia, Dec 6, 2026` |
+
+GPV emails greet "Global Partner Visits team", label the course row "Visit", and contain no em dashes. Regular teaching emails are byte-identical to before. `/run/fyi-copy` passes no `kind`, so its copies keep the original teaching wording. Dry-run log lines for A, B, E, E-close and F include `gpv`. Local checks (no network, no mail): `node worker/test/gpv-wording.test.mjs`.
 
 ### FYI copies to Bob Travis (one-shot, added 2026-11-30)
 
