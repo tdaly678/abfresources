@@ -55,11 +55,16 @@ Any question or section may carry `"showIf": {"q": "<question id>", "equals": "<
 - **Paper:** paper can't hide anything, so the section heading prints the instruction, e.g. "Table leaders only: answer this section only if you answered Yes to question 1." A showIf question with no matching section heading prints its own "(Answer only if ...)" line. Templates containing a matrix print single column, so the compact sheet may run to 2 pages.
 - **Worker:** `buildReportData` drops sections and passes `rows`, `columns`, `showIf` to the model; matrix answers go through as objects. No other report change.
 
+### Ending a section: `endsSection`, and the optional name question `q_name` (added 2026-11-30)
+
+- **`"endsSection": true`** on any question draws a rule above it that closes the section before it: a terra line online (`.pf-section-end`) and on paper (`.psection-end`). On paper it also stops the section's "answer only if" condition from carrying over, and the `/wbfresults` "Table leader section" view stops there.
+- **`q_name`** (by id, `fbIsNameQ`) is a respondent's optional name, used on anonymous group forms. Online it is an ordinary optional `text` question. On paper it prints unnumbered as "Name (optional): ________" with its help line. Summaries (Feedback tab and `/wbfresults`) show "N of M gave a name" instead of listing names, Individual views show it as the response's name rather than as an answer row, and the AI report (`buildReportData`) never sees it.
+
 ---
 
 ## Public form invariants
 
-- Built-in respondent **Name** AND **Email** are both required. (Tom's call — overrides the research recommendation toward anonymity.)
+- Built-in respondent **Name** AND **Email** are both required. (Tom's call — overrides the research recommendation toward anonymity.) **Exception (2026-11-30):** `FB_GROUP_FORMS` forms (WBF) show neither; see the WBF section.
 - Email is shape-validated client-side.
 - Auto-share QR banner appears at the top of every survey (`?f=slug` page) — teachers can pull up the survey on a laptop and screenshot/right-click the QR for slides/texts.
 - Rating questions show "1 = X" / "N = Y" anchors *above* the buttons with the scale number rendered as a gold chip pinned to its end, so meaning is clear before clicking.
@@ -108,12 +113,13 @@ Two surveys for Linsey Smoker (Women's Bible Fellowship), one per class, built o
 
 - Teacher record "Linsey Smoker" `recsg5wlswMWjeNbh` is Active=false, so she is in no teacher picker, roster or scheduling list.
 - **`FB_GROUP_FORMS`** (index.html, keyed by slug) is the one list of these forms. A form in it is unlisted from Open Surveys, shows no teacher line online ("Feedback for ...") or on paper ("Teacher: ..."), just its title and description, gets neutral thank-you and email-placeholder wording, and its paper sheet prints its `shortUrl` (`abfresources.com/wbf/collective`, `/wbf/studytheword`) as the QR and URL while still showing the 5-digit code. The online share banner keeps the usual `?f=` QR.
+- **Anonymous by default, optional name at the end (2026-11-30, Tom's request).** The WBF forms show no built-in name or email. The last question is `q_name` ("Name (optional)", help "Only if you'd like a follow-up.", never required, no showIf, `endsSection` so it sits outside the table leader section). On submit, Submitter Name is the q_name answer if given, else `Anonymous`; Submitter Email is blank; q_name also stays in Answers. Paper drops "Name:" from the header (Date stays) and prints the name line at the end. Flow D reads "New anonymous response to ..." / "Someone just submitted an anonymous response" when no name was given. The template preview of a template containing `q_name` also leaves out name and email. Non-WBF forms are unchanged. Airtable gets `q_name` when Albert runs `python3 feedback/seed_templates.py` (export keeps both templates Active=false).
 - The first question, "Did you serve as a table leader this semester?", controls the "Table leaders only" section (`showIf` on the section and each of its questions).
 - **Links:** `abfresources.com/wbf` (chooser page, `wbf/index.html`), `/wbf/collective`, `/wbf/studytheword`, `/53399`, `/29218` (real stub folders, query string carried through). No `_redirects` rules: these are real directories, and Workers Assets already sends `/wbf` to `/wbf/`.
 - **Results:** `abfresources.com/wbfresults` (password page). It calls `POST /api/survey/fbresults {group:'wbf', password}` on the worker, which checks sha256 of the password against sha256 of the worker secret `WBF_RESULTS_PASSWORD` (or accepts an admin Bearer token), is rate-limited like `/api/survey/results`, and returns only the two forms (title, slug, template questions) and their responses (Submitter Name, Submitter Email, Submitted At, Answers), minus "Test - Automation" rows. The group config is `FB_RESULTS_GROUPS` in `worker/src/api.js`; another group is one more entry plus its own secret.
 - **Notifications:** Flow D emails Linsey per response with a link to `/wbfresults` (`buildGroupResultsResponseEmail`) instead of the Feedback tab, which she can't sign in to.
 - **No AI report yet:** both forms have a blank `Closes At` on purpose, so flow G never auto-sends. Setting a close date after `REPORT_AUTO_SEND_CUTOFF` would make it eligible; the report would then email Linsey with the generic ABF teacher wording.
-- **Paper + QR:** compact (2 pages each) and large print (4 pages each) PDFs, QR codes and a flyer were generated from the real print view into the audit folder, not the repo.
+- **Paper + QR:** compact (2 pages each) and large print (4 pages each) PDFs, QR codes and a flyer were generated from the real print view into the audit folder, not the repo. The four survey PDFs were regenerated 2026-11-30 with `q_name` (same page counts); the flyer was not affected.
 - Checks: `node worker/test/wbf-results.test.mjs`.
 
 ---
