@@ -90,7 +90,7 @@ Architecture details in memory: `project_feedback_tab.md`.
 
 ## Recent changes (November 2026)
 
-**2026-11-30 - Bob Travis is CC'd on every email to Allie (watcher CCs); dry runs no longer stamp.** Email worker only. Full details in `worker/README.md` ("Watcher CCs").
+**2026-11-30 - Bob Travis is CC'd on every email to Allie (watcher CCs); dry runs no longer stamp.** Email worker only. Full details in `worker/README.md` ("Watcher CCs"). Commit `a04bebb`, deployed worker version `750302a6-c7af-4b61-8b42-f87c30e89e58`. Allie's address was not checked against Airtable (it needs a signed-in or admin read); it matches the site's `MINISTRY_ACCOUNTS`. Confirm on the first live tick: `wrangler tail -c wrangler.toml` should show a `WATCHER cc:` line.
 
 - **Rule:** every scheduling email or reminder with Allie Garver (a.garver@lefc.net, the `LEFC Mobilization` Teacher record, Global Partner Visits) on the **To** line also goes to Bob Travis (btravis@lefc.net, her boss) as a **visible CC**. Emails not addressed to Allie never CC Bob. If Allie is only BCC'd, Bob is not added (a visible CC would reveal her) and the worker logs `WATCHER skip:`.
 - **Config:** `WATCHER_CCS` JSON in `worker/wrangler.toml` `[vars]`, keyed by To address. Applied inside `sendgridSend` / `sendgridSendMulti` via `planRecipients`, so every flow (A, B, E, E-close, F, and any future one) gets it. Dedupe order To, then CC, then BCC. `sendgridSend` now takes an optional `cc`.
