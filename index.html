@@ -11118,9 +11118,18 @@
        2) The public form view at /?f=<slug> — no password, fill it out
           and submit. (404.html maps /<slug> → /?f=<slug> for short URLs.)
   ════════════════════════════════════════════════════════════ */
-  // Surveys that work by link but are not listed under Open Surveys.
-  // WBF Fall 2026 Psalms (Collective, Study the Word): see feedback/README.md.
-  const FB_UNLISTED_SLUGS = ['53399', '29218'];
+  // Group surveys run for a ministry outside the ABFs (WBF Fall 2026 Psalms:
+  // Collective, Study the Word; see feedback/README.md). By slug. Each one:
+  //   - works by link but is not listed under Open Surveys
+  //   - shows no teacher line online or on paper (title + description only)
+  //   - prints shortUrl as the QR target and URL on its paper sheet
+  const FB_GROUP_FORMS = {
+    '53399': { shortUrl: 'https://abfresources.com/wbf/collective' },
+    '29218': { shortUrl: 'https://abfresources.com/wbf/studytheword' },
+  };
+  function fbGroupForm(form) {
+    return form ? (FB_GROUP_FORMS[String(form.slug)] || null) : null;
+  }
   function fbStatusOf(form) {
     const now = new Date();
     const opens  = form.opensAt  ? new Date(form.opensAt)  : null;
@@ -11171,7 +11180,7 @@
     }
     // Unlisted surveys (e.g. WBF, shared via abfresources.com/wbf) still work
     // by link but stay out of the ABF Open Surveys list.
-    const open = DataStore.listOpenFeedbackForms().filter(f => !FB_UNLISTED_SLUGS.includes(String(f.slug)));
+    const open = DataStore.listOpenFeedbackForms().filter(f => !fbGroupForm(f));
     if (!open.length) {
       host.innerHTML = '<div class="fb-empty">No open surveys right now. Check back later, or — if you\'re a teacher — create one from the <strong>Create Survey</strong> tab.</div>';
       return;
@@ -11196,7 +11205,7 @@
         '<div class="fb-actions">' +
           '<a class="btn btn-primary" href="?f=' + encodeURIComponent(f.slug) + '" target="_blank" rel="noopener">Fill out survey</a>' +
           '<button class="btn btn-ghost" data-fb-print="' + f.id + '">Download printable PDF</button>' +
-          '<button class="btn btn-ghost" data-fb-print="' + f.id + '" data-fb-print-lg="1">Large print (2 pages)</button>' +
+          '<button class="btn btn-ghost" data-fb-print="' + f.id + '" data-fb-print-lg="1">Large print</button>' +
           // One-off: surface the AI-generated report for the Baileys' "Rich Towards God" series
           // to that teacher. Static page lives at /30334report/index.html. Remove this conditional
           // when the on-demand report system (see feedback/REPORT_DESIGN.md) goes live.
@@ -11255,7 +11264,7 @@
           '<button class="btn btn-primary" data-fb-view="' + f.id + '">View responses (' + responses.length + ')</button>' +
           '<button class="btn btn-ghost"   data-fb-share="' + f.id + '">Share link</button>' +
           '<button class="btn btn-ghost"   data-fb-print="' + f.id + '">Download printable PDF</button>' +
-          '<button class="btn btn-ghost"   data-fb-print="' + f.id + '" data-fb-print-lg="1">Large print (2 pages)</button>' +
+          '<button class="btn btn-ghost"   data-fb-print="' + f.id + '" data-fb-print-lg="1">Large print</button>' +
           '<button class="btn btn-ghost"   data-fb-delete="' + f.id + '">Delete</button>' +
           '<span class="fb-slug-pill">' + escapeHtml(fbShortUrl(f.slug)) + '</span>' +
         '</div>' +
@@ -11441,7 +11450,7 @@
           '<div class="fb-tpl-actions">' +
             '<button type="button" class="btn btn-primary" data-fb-tpl-preview="' + t.id + '">Preview this survey</button>' +
             '<button type="button" class="btn btn-ghost"   data-fb-tpl-print="'   + t.id + '">Download printable PDF</button>' +
-            '<button type="button" class="btn btn-ghost"   data-fb-tpl-print="'   + t.id + '" data-fb-print-lg="1">Large print (2 pages)</button>' +
+            '<button type="button" class="btn btn-ghost"   data-fb-tpl-print="'   + t.id + '" data-fb-print-lg="1">Large print</button>' +
           '</div>' +
         '</div>';
       }).join('') +
@@ -11487,7 +11496,7 @@
         '<button type="button" class="pf-preview-close" id="pf-preview-close">← Close preview</button>' +
         '<span class="pf-preview-tag">Template Preview · won\'t be saved</span>' +
         '<button type="button" class="pf-preview-print" id="pf-preview-print">Download printable PDF</button>' +
-        '<button type="button" class="pf-preview-print lg" id="pf-preview-print-lg">Large print (2 pages)</button>' +
+        '<button type="button" class="pf-preview-print lg" id="pf-preview-print-lg">Large print</button>' +
       '</div>';
 
     const formHtml =
@@ -11549,12 +11558,13 @@
                                   paper responses can be matched
                                   back to the digital survey later.
      `opts.largePrint` (optional) — bigger type, single column, flows
-                                  onto ~2 pages (see fbLargePrintCss). */
+                                  onto more pages (see fbLargePrintCss). */
   function openFbPrintView(opts) {
     const tpl = opts && opts.template;
     if (!tpl || !Array.isArray(tpl.questions)) return;
     const form     = opts.form     || null;
-    const teacher  = opts.teacher  || (form ? DataStore.getTeacher(form.teacherId) : null);
+    const group    = fbGroupForm(form);
+    const teacher  = group ? null : (opts.teacher  || (form ? DataStore.getTeacher(form.teacherId) : null));
     const abfClass = opts.abfClass || (form ? DataStore.getABFClass(form.abfClassId) : null);
 
     const w = window.open('', '_blank');
@@ -11565,8 +11575,10 @@
 
     const titleText  = (form ? form.title : tpl.name) + ' — Printable Feedback Form';
     const surveyCode = form ? String(form.slug || '') : '';
-    const surveyUrl  = form ? fbShortUrl(form.slug)  : 'abfresources.com/feedback';
-    const qrTarget   = form ? fbQrUrl(form.slug) : 'https://www.abfresources.com/feedback';
+    const surveyUrl  = group ? group.shortUrl.replace(/^https?:\/\//, '')
+                     : form ? fbShortUrl(form.slug)  : 'abfresources.com/feedback';
+    const qrTarget   = group ? group.shortUrl
+                     : form ? fbQrUrl(form.slug) : 'https://www.abfresources.com/feedback';
     const qrSrc      = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=' + encodeURIComponent(qrTarget);
     const largePrint = !!opts.largePrint;
     // Large print is always single-column and flows onto a second page.
@@ -11600,6 +11612,7 @@
             '</div>' +
           '</div>' +
           '<h1>' + escapeHtml(form ? form.title : tpl.name) + '</h1>' +
+          (group && form.description ? '<div class="meta-desc">' + escapeHtml(form.description) + '</div>' : '') +
           '<div class="meta-row">' +
             (teacher  ? 'Teacher: <b>' + escapeHtml(teacher.name)  + '</b> &nbsp;·&nbsp; ' : '') +
             (abfClass ? 'Class: <b>'   + escapeHtml(abfClass.name) + '</b> &nbsp;·&nbsp; ' : '') +
@@ -11760,6 +11773,7 @@
       '.code-url { font-size: 6.5pt; color: #6b6050; margin-top: 2pt; font-family: "Courier New", monospace; }' +
       'h1 { font-size: 15pt; font-weight: 900; color: #342D25; margin-top: 6pt; line-height: 1.15; }' +
       '.meta-row { font-size: 8.5pt; color: #2a2318; margin-top: 4pt; }' +
+      '.meta-desc { font-size: 9.5pt; color: #6b6050; margin-top: 2pt; }' +
       '.fillin { display: inline-block; border-bottom: 1pt solid #342D25; min-width: 60pt; height: 11pt; vertical-align: bottom; }' +
       '.fillin.long { min-width: 140pt; }' +
       // Question body
@@ -11833,6 +11847,7 @@
       '.code-url { font-size: 8.5pt; }' +
       'h1 { font-size: 18pt; margin-top: 8pt; }' +
       '.meta-row { font-size: 11.5pt; margin-top: 6pt; line-height: 1.8; }' +
+      '.meta-desc { font-size: 12pt; margin-top: 3pt; }' +
       '.fillin { min-width: 80pt; height: 15pt; }' +
       '.fillin.long { min-width: 130pt; }' +
       '.qbody { padding-top: 6pt; }' +
@@ -12640,8 +12655,14 @@
       pfShowError('This survey doesn\'t have any questions configured. Please let your teacher know.');
       return;
     }
-    const teacher = DataStore.getTeacher(form.teacherId);
+    const group   = fbGroupForm(form);
+    const teacher = group ? null : DataStore.getTeacher(form.teacherId);
     const cls     = DataStore.getABFClass(form.abfClassId);
+    const subLine = [
+      teacher ? 'Feedback for <strong>' + escapeHtml(teacher.name) + '</strong>' : '',
+      cls ? escapeHtml(cls.name) : '',
+      form.closesAt ? 'Closes ' + fbFmtDate(form.closesAt) : '',
+    ].filter(Boolean).join(' · ');
 
     // Auto-generated QR code for this survey, sized to be screenshot- /
     // copy-friendly. Lives at the top of the page so teachers can pull it
@@ -12669,11 +12690,13 @@
     const html =
       shareBanner +
       '<h1>' + escapeHtml(form.title) + '</h1>' +
-      '<p class="pf-sub">' +
-        (teacher ? 'Feedback for <strong>' + escapeHtml(teacher.name) + '</strong>' : '') +
-        (cls ? ' · ' + escapeHtml(cls.name) : '') +
-        (form.closesAt ? ' · Closes ' + fbFmtDate(form.closesAt) : '') +
-      '</p>' +
+      (group
+        ? (subLine ? '<p class="pf-sub">' + subLine + '</p>' : '')
+        : '<p class="pf-sub">' +
+            (teacher ? 'Feedback for <strong>' + escapeHtml(teacher.name) + '</strong>' : '') +
+            (cls ? ' · ' + escapeHtml(cls.name) : '') +
+            (form.closesAt ? ' · Closes ' + fbFmtDate(form.closesAt) : '') +
+          '</p>') +
       (form.description ? '<p class="pf-sub">' + escapeHtml(form.description) + '</p>' : '') +
       '<form id="pf-form" class="pf-card" autocomplete="off">' +
         '<div class="pf-question">' +
@@ -12682,7 +12705,7 @@
         '</div>' +
         '<div class="pf-question">' +
           '<label class="pf-q-label" for="pf-email">Your email<span class="pf-q-required">*</span></label>' +
-          '<input type="email" id="pf-email" class="pf-input" required placeholder="So your teacher can follow up if helpful" />' +
+          '<input type="email" id="pf-email" class="pf-input" required placeholder="' + (group ? 'So we can follow up if helpful' : 'So your teacher can follow up if helpful') + '" />' +
         '</div>' +
         tpl.questions.map(q => pfRenderBlock(q)).join('') +
         '<div class="pf-submit-row">' +
@@ -12740,9 +12763,11 @@
           '<div class="pf-thanks">' +
             '<div class="pf-thanks-icon">🙏</div>' +
             '<h1>Thank you!</h1>' +
-            '<p class="pf-sub">Your feedback was submitted. ' +
-              (teacher ? escapeHtml(teacher.name) : 'The teacher') +
-              ' will see it as soon as they check the survey.</p>' +
+            (group
+              ? '<p class="pf-sub">Your answers were submitted. Thank you for taking the time.</p>'
+              : '<p class="pf-sub">Your feedback was submitted. ' +
+                  (teacher ? escapeHtml(teacher.name) : 'The teacher') +
+                  ' will see it as soon as they check the survey.</p>') +
           '</div>';
       } catch (err) {
         console.error('[public-feedback] submit failed', err);
