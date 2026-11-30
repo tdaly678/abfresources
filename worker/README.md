@@ -160,6 +160,12 @@ wrangler secret put MANUAL_TRIGGER_AUTH
 # pick any random string — used as the x-trigger-auth header
 ```
 
+Results password for the WBF survey page `/wbfresults` (added 2026-11-30). `POST /api/survey/fbresults` returns 503 until it is set; never put the value in code or commits:
+
+```bash
+npx wrangler secret put WBF_RESULTS_PASSWORD -c wrangler.toml
+```
+
 ### 6. Test in DRY_RUN mode first
 
 The worker's `wrangler.toml` ships with `DRY_RUN = "false"`. To test safely, change it to `"true"`, redeploy, and verify the worker runs without sending real emails.

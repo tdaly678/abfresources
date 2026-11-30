@@ -27,6 +27,10 @@
      GET  /api/rock/bootstrap  (rock Bearer)         → tickets/votes/comments
      POST /api/survey/submit   {survey, fields}      → public, rate-limited
      POST /api/survey/results  {survey, password}    → records
+     POST /api/survey/fbresults {group, password}    → forms, templates,
+                               responses for one FB_RESULTS_GROUPS group
+                               (password = that group's worker secret;
+                               a valid admin Bearer token also works)
    ════════════════════════════════════════════════════════════════════ */
 
 const TBL = {
@@ -64,6 +68,18 @@ const TBL_KEY = Object.fromEntries(Object.entries(TBL).map(([k, v]) => [v, k]));
 
 const SURVEYS = { field: TBL.fieldSurvey, preachingprep: TBL.preachingPrep };
 
+/* Password-protected results for a fixed group of Feedback Forms, for people
+   who cannot sign in to the Feedback tab (added 2026-11-30 for WBF). The
+   password is a worker secret named by secretEnv; it never appears in code.
+   resultsPath is the page the Flow D notification email links to. */
+export const FB_RESULTS_GROUPS = {
+  wbf: {
+    formIds: ['reco1u2LjJF3Du3gU', 'rec5cxS2lAq1y2KPO'], // Collective 53399, Study the Word 29218
+    secretEnv: 'WBF_RESULTS_PASSWORD',
+    resultsPath: '/wbfresults',
+  },
+};
+
 // Sessions last 60 days; gate tokens 30 days.
 const SESSION_TTL_MS = 60 * 24 * 3600 * 1000;
 const GATE_TTL_MS    = 30 * 24 * 3600 * 1000;
@@ -96,6 +112,7 @@ export async function handleApi(request, env) {
     if (route === '/api/rock/bootstrap' && request.method === 'GET')   return await apiRockBootstrap(request, env, cors);
     if (route === '/api/survey/submit' && request.method === 'POST')   return await apiSurveySubmit(request, env, cors);
     if (route === '/api/survey/results' && request.method === 'POST')  return await apiSurveyResults(request, env, cors);
+    if (route === '/api/survey/fbresults' && request.method === 'POST') return await apiFbResults(request, env, cors);
     return json({ error: 'not found' }, 404, cors);
   } catch (e) {
     console.error('[api]', url.pathname, e.stack || e.message);
@@ -771,4 +788,76 @@ async function apiSurveyResults(request, env, cors) {
   }
   const records = await atListAll(env, tableId);
   return json({ ok: true, records }, 200, cors);
+}
+
+/* ─── grouped Feedback Form results (FB_RESULTS_GROUPS) ─────────────── */
+
+// Compare two strings without an early exit on the first differing char.
+function sameHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+async function apiFbResults(request, env, cors) {
+  const ip = clientIp(request);
+  const rlKey = 'rl:fbresults:' + ip;
+  if (!(await rateCheck(env, rlKey, 20, 900))) {
+    return json({ error: 'Too many attempts. Try again in a few minutes.' }, 429, cors);
+  }
+  let body = {};
+  try { body = await request.json(); } catch { body = {}; }
+  const group = String(body.group || '');
+  const g = Object.prototype.hasOwnProperty.call(FB_RESULTS_GROUPS, group) ? FB_RESULTS_GROUPS[group] : null;
+  if (!g) throw httpError(400, 'unknown group');
+
+  const s = await sessionFrom(request, env);
+  let ok = !!(s && s.adm);
+  if (!ok) {
+    const secret = env[g.secretEnv];
+    if (!secret) return json({ error: 'results password not configured' }, 503, cors);
+    const password = String(body.password || '');
+    const [got, want] = await Promise.all([sha256Hex(password), sha256Hex(String(secret))]);
+    ok = password.length > 0 && sameHex(got, want);
+  }
+  if (!ok) {
+    await rateBump(env, rlKey, 900);
+    return json({ ok: false }, 401, cors);
+  }
+
+  const formRecs = await Promise.all(g.formIds.map(id =>
+    at(env, 'GET', TBL.feedbackForms, { recordId: id }).catch(() => null)));
+  const tplIds = [...new Set(formRecs.filter(Boolean)
+    .map(r => ((r.fields || {}).Template || [])[0]).filter(Boolean))];
+  const tplRecs = await Promise.all(tplIds.map(id =>
+    at(env, 'GET', TBL.feedbackTemplates, { recordId: id }).catch(() => null)));
+  const tplById = {};
+  for (const t of tplRecs) {
+    if (!t) continue;
+    let questions = [];
+    try { questions = JSON.parse((t.fields || {}).Questions || '[]'); } catch { questions = []; }
+    tplById[t.id] = { name: (t.fields || {}).Name || '', questions };
+  }
+  const forms = formRecs.filter(Boolean).map(r => {
+    const f = r.fields || {};
+    const tid = (f.Template || [])[0] || '';
+    return { id: r.id, title: f.Title || '', slug: f.Slug || '', template: tplById[tid] || { name: '', questions: [] } };
+  });
+
+  const wantIds = new Set(g.formIds);
+  const fieldQs = ['Form', 'Submitter Name', 'Submitter Email', 'Submitted At', 'Answers']
+    .map(n => 'fields%5B%5D=' + encodeURIComponent(n)).join('&');
+  const resps = await atListAll(env, TBL.feedbackResponses, fieldQs);
+  const responses = resps
+    .map(r => ({ r, f: r.fields || {}, formId: ((r.fields || {}).Form || []).find(id => wantIds.has(id)) }))
+    .filter(x => x.formId && !String(x.f['Submitter Name'] || '').trim().toLowerCase().startsWith('test - automation'))
+    .map(({ f, formId }) => ({
+      formId,
+      'Submitter Name': f['Submitter Name'] || '',
+      'Submitter Email': f['Submitter Email'] || '',
+      'Submitted At': f['Submitted At'] || '',
+      Answers: f.Answers || '{}',
+    }));
+  return json({ ok: true, forms, responses }, 200, cors);
 }

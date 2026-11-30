@@ -53,7 +53,13 @@ const QUESTION_BOX_FORMS = {
   recVl45LLCj8z3eun: { resultsPath: '/corebeliefs-questions/results/' },
 };
 
-import { handleApi } from './api.js';
+import { handleApi, FB_RESULTS_GROUPS } from './api.js';
+
+// Form record id -> password-protected results page, for forms whose owner
+// can't sign in to the Feedback tab (WBF, added 2026-11-30). Flow D links
+// these to that page instead of /?tab=feedback.
+const FB_RESULTS_PAGE_BY_FORM = Object.fromEntries(Object.values(FB_RESULTS_GROUPS)
+  .flatMap(g => g.formIds.map(id => [id, g.resultsPath])));
 
 export default {
   async scheduled(event, env, ctx) {
@@ -584,10 +590,15 @@ async function processNewFeedbackResponses(cfg) {
             submittedAt,
             resultsUrl: cfg.portalUrl + qbox.resultsPath,
           })
-        : buildFeedbackResponseEmail({
-            teacherName, formTitle, submitterName, submittedAt,
-            portalUrl: cfg.portalUrl + '/?tab=feedback',
-          });
+        : FB_RESULTS_PAGE_BY_FORM[formId]
+          ? buildGroupResultsResponseEmail({
+              teacherName, formTitle, submitterName, submittedAt,
+              resultsUrl: cfg.portalUrl + FB_RESULTS_PAGE_BY_FORM[formId],
+            })
+          : buildFeedbackResponseEmail({
+              teacherName, formTitle, submitterName, submittedAt,
+              portalUrl: cfg.portalUrl + '/?tab=feedback',
+            });
 
       if (cfg.dryRun) {
         console.log('DRY_RUN D:', JSON.stringify({ to: teacherEmail, cc: planSingle(cfg, { to: teacherEmail }).cc, subject: email.subject }));
@@ -1703,7 +1714,7 @@ function buildReportData({ form, formTitle, teacherName, className, templateName
   });
 
   const qList = Array.isArray(questions) && questions.length
-    ? questions
+    ? questions.filter(q => q && q.type !== 'section')  // headings, no answers
     : [...new Set(answers.flatMap(a => Object.keys(a)))].map(id => ({ id, label: id, type: 'unknown' }));
 
   const ratings = [], choices = [], dials = [];
@@ -1759,7 +1770,7 @@ function buildReportData({ form, formTitle, teacherName, className, templateName
     closesAt: f['Closes At'] || '',
     closesReadable: f['Closes At'] ? formatTimestamp(f['Closes At']) : '',
     n: answers.length,
-    questions: qList.map(q => ({ id: q.id, label: q.label || q.id, type: q.type, min: q.min, max: q.max, minLabel: q.minLabel, maxLabel: q.maxLabel, options: q.options, components: q.components })),
+    questions: qList.map(q => ({ id: q.id, label: q.label || q.id, type: q.type, min: q.min, max: q.max, minLabel: q.minLabel, maxLabel: q.maxLabel, options: q.options, components: q.components, rows: q.rows, columns: q.columns, showIf: q.showIf })),
     ratings, choices, dials,
     respondents,
   };
@@ -2973,6 +2984,29 @@ ${portalUrl}
   <p style="background:#f7eed7;border-left:3px solid #524B30;padding:10px 14px;margin:14px 0;font-size:13px;color:#524B30;">Submitted ${escapeHtml(submittedReadable)}</p>
   <p style="margin-top:22px;">${ctaButton('See response in the portal', portalUrl)}</p>
   <p style="margin-top:14px;font-size:13px;color:#6b6050;">Tip: the portal's <strong>Summary</strong> view aggregates patterns across all responses; <strong>Individual</strong> shows each one.</p>`);
+  return { subject, plain, html };
+}
+
+/* Flow D notification for forms in an FB_RESULTS_GROUPS group (e.g. WBF).
+   The owner has no Feedback tab sign-in, so the link goes to the group's
+   password-protected results page, and the wording avoids "your class". */
+function buildGroupResultsResponseEmail({ teacherName, formTitle, submitterName, submittedAt, resultsUrl }) {
+  const submittedReadable = formatTimestamp(submittedAt);
+  const subject = `New response to "${formTitle}" from ${submitterName}`;
+  const plain = `Hi ${teacherName},
+
+${submitterName} just submitted a response to the "${formTitle}" survey on ${submittedReadable}.
+
+See every response and the summary on the results page (use the results password):
+${resultsUrl}
+
+ABF Resources`;
+  const html = brandShell(`
+  <p>Hi <strong>${escapeHtml(teacherName)}</strong>,</p>
+  <p><strong>${escapeHtml(submitterName)}</strong> just submitted a response to the <strong>"${escapeHtml(formTitle)}"</strong> survey.</p>
+  <p style="background:#f7eed7;border-left:3px solid #524B30;padding:10px 14px;margin:14px 0;font-size:13px;color:#524B30;">Submitted ${escapeHtml(submittedReadable)}</p>
+  <p style="margin-top:22px;">${ctaButton('See the results', resultsUrl)}</p>
+  <p style="margin-top:14px;font-size:13px;color:#6b6050;">The results page asks for the results password. Its <strong>Summary</strong> view shows patterns across all responses, <strong>Individual</strong> shows each one, and you can export everything as a CSV.</p>`);
   return { subject, plain, html };
 }
 
