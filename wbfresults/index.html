@@ -164,6 +164,8 @@
     function isSection(q) { return q && q.type === 'section'; }
     // Optional respondent name (Submitter Name comes from it); counted, not listed.
     function isNameQ(q) { return q && q.id === 'q_name'; }
+    // Optional respondent email (Submitter Email comes from it); counted, not listed.
+    function isEmailQ(q) { return q && q.id === 'q_email'; }
     function whoOf(r) { return r.name || 'Anonymous'; }
     function isNumCol(c) { return /^-?\d+(\.\d+)?$/.test(String(c).trim()); }
     function condMet(q, a) {
@@ -201,7 +203,9 @@
       j.responses = (j.responses || []).map(function (x) {
         var a = {};
         try { a = JSON.parse(x.Answers || '{}') || {}; } catch (e) { a = {}; }
-        return { formId: x.formId, name: x['Submitter Name'] || '', email: x['Submitter Email'] || '',
+        // Email: Submitter Email, falling back to the optional q_email answer.
+        return { formId: x.formId, name: x['Submitter Name'] || '',
+                 email: x['Submitter Email'] || String(a.q_email || '').trim(),
                  at: x['Submitted At'] || '', answers: a };
       }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
       return j;
@@ -326,8 +330,9 @@
             '</div>';
         }
         var vals = pool.map(function (r) { return { v: r.answers[q.id], r: r }; }).filter(function (x) { return !isEmpty(x.v); });
-        if (isNameQ(q)) {
-          return '<div class="card"><h3>' + esc(q.label) + '</h3><div class="q-meta">' + vals.length + ' of ' + pool.length + ' gave a name</div></div>';
+        if (isNameQ(q) || isEmailQ(q)) {
+          return '<div class="card"><h3>' + esc(q.label) + '</h3><div class="q-meta">' + vals.length + ' of ' + pool.length +
+            (isNameQ(q) ? ' gave a name' : ' gave an email') + '</div></div>';
         }
         var meta = '<div class="q-meta">' + vals.length + ' of ' + pool.length + ' answered</div>';
         return '<div class="card"><h3>' + esc(q.label) + '</h3>' + meta + summaryBody(q, vals, pool.length) + '</div>';
@@ -406,7 +411,7 @@
         var a = r.answers;
         var inner = qs.map(function (q) {
           if (isSection(q)) return condMet(q, a) ? '<div class="rsec">' + esc(q.label) + '</div>' : '';
-          if (isNameQ(q)) return ''; // shown as the response's name
+          if (isNameQ(q) || isEmailQ(q)) return ''; // shown as the response's name / email
           var v = a[q.id];
           if (isEmpty(v)) return '';
           var disp;
