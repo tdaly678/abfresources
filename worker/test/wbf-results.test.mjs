@@ -49,6 +49,7 @@ const tlAnswers = {
     'Long-time believers with experience studying Scripture': '10' },
   tl_groups: ['New believers'],
   q_name: 'Jane Doe',
+  q_email: 'jane.doe@example.com',
 };
 const noAnswers = { q_table_leader: 'No', q_overall: '4', q_story: 'Psalm 23 carried me.' };
 
@@ -93,9 +94,16 @@ ok(data.questions.find(q => q.id === 'q_helpful').rows.length === 4, 'report dat
 ok(data.respondents[0].answers[collective.questions.find(q => q.id === 'q_helpful').label]['Video teaching'] === '3',
   'matrix answers pass through to the model');
 ok(data.ratings.some(r => r.id === 'q_overall'), 'ratings still computed');
-ok(collective.questions.at(-1).id === 'q_name' && !collective.questions.at(-1).required && !collective.questions.at(-1).showIf,
-  'q_name is the last WBF question, optional, no showIf');
-ok(!data.questions.some(q => q.id === 'q_name') && !JSON.stringify(data).includes('Jane Doe'), 'q_name never reaches the report data');
+{
+  const qs = collective.questions, n = qs.length;
+  ok(qs[n - 2].id === 'q_name' && !qs[n - 2].required && !qs[n - 2].showIf && qs[n - 2].endsSection,
+    'q_name is second to last, optional, no showIf, ends the section');
+  ok(qs[n - 1].id === 'q_email' && !qs[n - 1].required && !qs[n - 1].showIf && qs[n - 1].label === 'Email (optional)',
+    'q_email is the last WBF question, optional, no showIf');
+}
+ok(!data.questions.some(q => q.id === 'q_name' || q.id === 'q_email') &&
+  !JSON.stringify(data).includes('Jane Doe') && !JSON.stringify(data).includes('jane.doe@example.com'),
+  'q_name and q_email never reach the report data');
 const email = cur.buildFeedbackReportEmail({ subject: 's', recipients: [{ name: 'Linsey Smoker', email: 'x@example.com' }],
   formTitle: 'x', data, aiHtml: '<p>ok</p>', portalUrl: 'https://www.abfresources.com/?tab=feedback' });
 ok(typeof email.html === 'string' && email.html.length > 200, 'report email renders with matrix/section data');

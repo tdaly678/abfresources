@@ -1713,11 +1713,13 @@ function buildReportData({ form, formTitle, teacherName, className, templateName
     try { return JSON.parse(r.fields?.Answers || '{}') || {}; } catch { return {}; }
   });
 
+  // Sections are headings with no answers; q_name / q_email are a
+  // respondent's optional name and email and never go to the model.
+  const PRIVATE_IDS = new Set(['q_name', 'q_email']);
   const qList = Array.isArray(questions) && questions.length
-    // Sections are headings with no answers; q_name is a respondent's
-    // optional name and never goes to the model.
-    ? questions.filter(q => q && q.type !== 'section' && q.id !== 'q_name')
-    : [...new Set(answers.flatMap(a => Object.keys(a)))].map(id => ({ id, label: id, type: 'unknown' }));
+    ? questions.filter(q => q && q.type !== 'section' && !PRIVATE_IDS.has(q.id))
+    : [...new Set(answers.flatMap(a => Object.keys(a)))].filter(id => !PRIVATE_IDS.has(id))
+        .map(id => ({ id, label: id, type: 'unknown' }));
 
   const ratings = [], choices = [], dials = [];
   for (const q of qList) {
@@ -1756,7 +1758,7 @@ function buildReportData({ form, formTitle, teacherName, className, templateName
   const respondents = answers.map((a, i) => {
     const out = {};
     for (const [k, v] of Object.entries(a)) {
-      if (v === '' || v == null || k === 'q_name') continue;
+      if (v === '' || v == null || PRIVATE_IDS.has(k)) continue;
       out[labelOf[k] || k] = v;
     }
     return { respondent: `Respondent ${i + 1}`, answers: out };
