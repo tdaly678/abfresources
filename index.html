@@ -2897,6 +2897,11 @@
     #public-feedback .pf-error {
       color: var(--terra); font-weight: 700;
     }
+    #public-feedback .pf-field-error {
+      color: var(--terra); font-weight: 700; font-size: .85rem; margin-top: .35rem;
+    }
+    #public-feedback .pf-field-error:empty { display: none; }
+    #public-feedback .pf-input.pf-invalid { border-color: var(--terra); }
     #public-feedback .pf-thanks {
       text-align: center; padding: 3rem 1rem 1rem;
     }
@@ -11647,12 +11652,12 @@
   function fbRenderPaperBody(questions) {
     const numOf = {};
     let n = 0;
-    (questions || []).forEach(q => { if (!fbIsSection(q) && !fbIsNameQ(q)) numOf[q.id] = ++n; });
+    (questions || []).forEach(q => { if (!fbIsSection(q) && !fbIsContactQ(q)) numOf[q.id] = ++n; });
     const condText = c => 'answer only if you answered ' + (c.equals) +
       (numOf[c.q] ? ' to question ' + numOf[c.q] : ' to the earlier question');
     const sameCond = (a, b) => !!a && !!b && a.q === b.q && String(a.equals) === String(b.equals);
     let sectionCond = null;
-    return (questions || []).map(q => {
+    return (questions || []).map((q, i, all) => {
       if (fbIsSection(q)) {
         sectionCond = q.showIf || null;
         const lbl = q.label || '';
@@ -11669,11 +11674,15 @@
       // doesn't read as part of it.
       const end = q.endsSection ? '<div class="psection-end"></div>' : '';
       if (q.endsSection) sectionCond = null;
-      if (fbIsNameQ(q)) {
-        // Optional respondent name: one fill-in line, not a numbered question.
-        return end + '<div class="q qname"><div class="qlabel">' + escapeHtml(q.label) +
+      if (fbIsContactQ(q)) {
+        // Optional respondent name / email: one fill-in line each, not
+        // numbered. When the next line is the other contact field with the
+        // same help text, the help prints once, under the last line.
+        const next = all[i + 1];
+        const shareHelp = q.help && fbIsContactQ(next) && next.help === q.help;
+        return end + '<div class="q qname' + (shareHelp ? ' qname-pair' : '') + '"><div class="qlabel">' + escapeHtml(q.label) +
           ': <span class="fillin long"></span></div>' +
-          (q.help ? '<div class="qhelp">' + escapeHtml(q.help) + '</div>' : '') + '</div>';
+          (q.help && !shareHelp ? '<div class="qhelp">' + escapeHtml(q.help) + '</div>' : '') + '</div>';
       }
       const note = q.showIf && !sameCond(q.showIf, sectionCond)
         ? '<div class="qcond">(' + escapeHtml(condText(q.showIf).replace(/^a/, 'A')) + '.)</div>' : '';
@@ -12040,9 +12049,9 @@
       const values = pool.map(r => (r.answers || {})[qid]).filter(v => v !== undefined && v !== null && v !== '');
       const answered = values.length;
       const pctAnswered = N ? Math.round((answered / N) * 100) : 0;
-      if (fbIsNameQ(q)) {
+      if (fbIsContactQ(q)) {
         return '<div class="fb-agg-q">' + escapeHtml(q.label) + '</div>' +
-          '<div class="fb-agg-empty">' + answered + ' of ' + N + ' gave a name.</div>';
+          '<div class="fb-agg-empty">' + answered + ' of ' + N + (fbIsNameQ(q) ? ' gave a name.' : ' gave an email.') + '</div>';
       }
       const head = '<div class="fb-agg-q">' + escapeHtml(q.label) +
                    '<span class="fb-agg-n">' + answered + '/' + N + ' answered</span></div>';
@@ -12153,7 +12162,7 @@
       q.type === 'matrix' ? (q.rows || []).map(r => q.label + ': ' + r) : [q.label])];
     const rows = responses.map(r => {
       const ans = r.answers || {};
-      const cols = [r.submittedAt || '', r.submitterName || '', r.submitterEmail || ''];
+      const cols = [r.submittedAt || '', r.submitterName || '', fbRespEmail(r)];
       qs.forEach(q => {
         const v = ans[q.id];
         if (q.type === 'matrix') {
@@ -12264,13 +12273,13 @@
             '<span class="fb-r-name">' + escapeHtml(r.submitterName || 'Anonymous') + '</span>' +
             '<span class="fb-r-when">' + fbFmtDate(r.submittedAt) + '</span>' +
           '</div>' +
-          (r.submitterEmail ? '<div class="fb-r-when">' + escapeHtml(r.submitterEmail) + '</div>' : '') +
+          (fbRespEmail(r) ? '<div class="fb-r-when">' + escapeHtml(fbRespEmail(r)) + '</div>' : '') +
           ids.map(qid => {
             const q = qById[qid] || { label: qid, type: 'text' };
             if (fbIsSection(q)) {
               return fbCondMet(q, ans) ? '<div class="fb-r-section">' + escapeHtml(q.label || '') + '</div>' : '';
             }
-            if (fbIsNameQ(q)) return ''; // already the card's name
+            if (fbIsContactQ(q)) return ''; // already the card's name / email
             const v = ans[qid];
             if (v === undefined || v === null || v === '') return '';
             let display;
@@ -12356,6 +12365,18 @@
      endsSection: true on any question draws a rule above it that closes the
      section before it (online and on paper). */
   function fbIsNameQ(q) { return !!q && q.id === 'q_name'; }
+  /* id "q_email": the respondent's optional email, right after q_name on
+     anonymous group forms. Email keyboard online, checked only if filled,
+     becomes Submitter Email, prints as a fill-in line, and summaries count
+     it instead of listing it. */
+  function fbIsEmailQ(q) { return !!q && q.id === 'q_email'; }
+  function fbIsContactQ(q) { return fbIsNameQ(q) || fbIsEmailQ(q); }
+  // A response's email: Submitter Email, falling back to the q_email answer.
+  function fbRespEmail(r) {
+    return (r && r.submitterEmail) || String(((r && r.answers) || {}).q_email || '').trim();
+  }
+  // Same shape check the built-in email field uses.
+  function fbEmailShapeOk(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '')); }
   function fbCondMet(q, answers) {
     const c = q && q.showIf;
     if (!c || !c.q) return true;
@@ -12486,6 +12507,15 @@
       return label +
         '<textarea id="pf-q-' + q.id + '" data-qid="' + q.id + '" data-qtype="long_text" class="pf-textarea" ' +
         (q.required ? 'required' : '') + '></textarea>';
+    }
+    if (fbIsEmailQ(q)) {
+      // Plain text input (so our own inline message shows, not the browser's)
+      // with the phone email keyboard.
+      return label +
+        '<input type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" ' +
+        'id="pf-q-' + q.id + '" data-qid="' + q.id + '" data-qtype="text" class="pf-input" ' +
+        'aria-describedby="pf-q-err-' + q.id + '" ' + (q.required ? 'required' : '') + ' />' +
+        '<div class="pf-field-error" id="pf-q-err-' + q.id + '" role="alert"></div>';
     }
     // default: short text
     return label +
@@ -12785,9 +12815,28 @@
         }
       }
       const { answers, firstMissing } = pfCollectAnswers(host, tpl.questions);
-      // Anonymous group form: the optional q_name answer (kept in Answers
-      // too) is the submitter name; no email is collected.
-      if (group) name = String(answers.q_name || '').trim() || 'Anonymous';
+      // Optional q_email: checked only when filled in; blank is fine.
+      const emailQ = tpl.questions.find(fbIsEmailQ);
+      if (emailQ) {
+        const el  = host.querySelector('[data-qid="' + emailQ.id + '"]');
+        const err = document.getElementById('pf-q-err-' + emailQ.id);
+        const v = String(answers[emailQ.id] || '').trim();
+        if (v && !fbEmailShapeOk(v)) {
+          const msg = 'Please enter a valid email address (like name@example.com), or leave it blank.';
+          if (err) err.textContent = msg;
+          if (el) { el.classList.add('pf-invalid'); el.setAttribute('aria-invalid', 'true'); el.focus(); }
+          statusEl.innerHTML = '<span class="pf-error">' + escapeHtml(msg) + '</span>';
+          return;
+        }
+        if (err) err.textContent = '';
+        if (el) { el.classList.remove('pf-invalid'); el.removeAttribute('aria-invalid'); }
+      }
+      // Anonymous group form: the optional q_name / q_email answers (kept in
+      // Answers too) are the submitter name and email.
+      if (group) {
+        name  = String(answers.q_name  || '').trim() || 'Anonymous';
+        email = String(answers.q_email || '').trim();
+      }
       if (firstMissing) {
         statusEl.innerHTML = '<span class="pf-error">Please answer: "' + escapeHtml(firstMissing.label) + '"</span>';
         return;
