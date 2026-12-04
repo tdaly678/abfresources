@@ -90,7 +90,7 @@ Architecture details in memory: `project_feedback_tab.md`.
 
 ## Recent changes (December 2026)
 
-**2026-12-04 — Flow E pending-request reminders every 4 days, not 5.** Tom's request: keep all the same logic, change only the cadence. `REMINDER_EVERY_HOURS` in `worker/src/index.js` is now `4 * 24` (was `5 * 24`). `REMINDER_MAX` stays 4, so a request with no answer auto-closes after ~16 days instead of ~20. The 7am America/New_York send hour and the 30-day upcoming-class heads-up (`UPCOMING_REMINDER_DAYS`) are unchanged. Leader-side Counter-Proposed reminders share the same clock. Email copy already uses the computed `daysWaiting` / `daysPending`, so no template wording changed.
+**2026-12-04 — Flow E pending-request reminders every 4 days, not 5.** Tom's request: keep all the same logic, change only the cadence. `REMINDER_EVERY_HOURS` in `worker/src/index.js` is now `4 * 24` (was `5 * 24`). `REMINDER_MAX` stays 4, so a request with no answer auto-closes after ~16 days instead of ~20. The 7am America/New_York send hour and the 30-day upcoming-class heads-up (`UPCOMING_REMINDER_DAYS`) are unchanged. Leader-side Counter-Proposed reminders share the same clock. Email copy already uses the computed `daysWaiting` / `daysPending`, so no template wording changed. Committed `2780d5d`, pushed to origin main. Email worker deployed with `npx wrangler@latest deploy -c wrangler.toml` from `worker/` (bare `wrangler deploy` in that folder can pick up the repo-root site `wrangler.jsonc` and fail looking for `./public`). Version `255a417d-cf29-472c-857d-3ad9bd3ae62e`.
 
 ## Recent changes (November 2026)
 
