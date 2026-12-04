@@ -88,6 +88,10 @@ Architecture details in memory: `project_feedback_tab.md`.
 
 ---
 
+## Recent changes (December 2026)
+
+**2026-12-04 — Flow E pending-request reminders every 4 days, not 5.** Tom's request: keep all the same logic, change only the cadence. `REMINDER_EVERY_HOURS` in `worker/src/index.js` is now `4 * 24` (was `5 * 24`). `REMINDER_MAX` stays 4, so a request with no answer auto-closes after ~16 days instead of ~20. The 7am America/New_York send hour and the 30-day upcoming-class heads-up (`UPCOMING_REMINDER_DAYS`) are unchanged. Leader-side Counter-Proposed reminders share the same clock. Email copy already uses the computed `daysWaiting` / `daysPending`, so no template wording changed.
+
 ## Recent changes (November 2026)
 
 **2026-11-30 (WBF, latest) - Optional email box after the name on both WBF forms.** Tom approved. `q_email` ("Email (optional)", same help as `q_name`, never required) follows `q_name` in both WBF templates. Phone email keyboard; format checked only if filled, with an inline message. Submitter Email = q_email or blank. Paper prints "Email (optional): ____" under the name line. Summaries count emails ("N of M gave an email"); Individual views and CSVs show them (Submitter Email, falling back to Answers.q_email). Email worker: q_email kept out of AI report data (`PRIVATE_IDS`), so it **needs a worker deploy**, then the site deploy, then Albert runs `python3 feedback/seed_templates.py` (dry run shows only the two WBF templates adding `q_email`). PDFs and `wbf_deliverables.tgz` in the audit folder regenerated (2 / 4 pages, QRs decode). **Committed, not pushed or deployed.** Details in `feedback/README.md`.

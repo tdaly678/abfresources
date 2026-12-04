@@ -12,7 +12,7 @@
  *      emails the teacher instead.
  *   D. New feedback response  →  email teacher
  *   E. Unanswered-request reminder → nudge whoever the request is waiting on,
- *      every 5 days (5 × 24h) until it's answered, during the 7am hour
+ *      every 4 days (4 × 24h) until it's answered, during the 7am hour
  *      America/New_York. Pending nudges the teacher; Counter-Proposed nudges
  *      the leader. Stops once all the Sundays in question have passed.
  *   G. Feedback survey closed → AI synthesis report (Claude) emailed to the
@@ -621,10 +621,11 @@ async function processNewFeedbackResponses(cfg) {
 
 // ─── Process: E — Unanswered-request reminders ──────────────────────────────
 //
-// A request that nobody has answered gets a nudge every 5 days (not just
-// once, changed 2026-08-06), sent during the 7am hour America/New_York.
+// A request that nobody has answered gets a nudge every 4 days (not just
+// once, changed 2026-08-06; cadence 5→4 days 2026-12-04), sent during the
+// 7am hour America/New_York.
 // "Reminder Sent At" is now a *rolling* stamp: it records the last nudge,
-// and the next one goes out 5 days after it.
+// and the next one goes out 4 days after it.
 //
 // Both directions are covered, because either side can be the one holding
 // things up:
@@ -633,7 +634,7 @@ async function processNewFeedbackResponses(cfg) {
 //
 // The clock restarts at each phase: for a counter-proposal it runs from
 // "Responded At" (when the teacher countered), not from the original
-// request date, so the leader gets a fair 5 days before the first nudge.
+// request date, so the leader gets a fair 4 days before the first nudge.
 //
 // Nudging stops, and the request is CLOSED OUT, as soon as either the
 // earliest requested Sunday has passed or REMINDER_MAX nudges have gone
@@ -642,7 +643,7 @@ async function processNewFeedbackResponses(cfg) {
 // force=true (manual /run) bypasses the 7am gate for testing; the rolling
 // stamp still prevents more than one nudge per day per request.
 
-const REMINDER_EVERY_HOURS = 5 * 24;
+const REMINDER_EVERY_HOURS = 4 * 24;
 const REMINDER_SEND_HOUR = 7; // 7am America/New_York
 
 // A request nobody answers no longer nags forever (added 2026-09-24). After
@@ -650,8 +651,8 @@ const REMINDER_SEND_HOUR = 7; // 7am America/New_York
 // leader knows to ask someone else instead of waiting on silence.
 //
 // The count is DERIVED from elapsed time rather than stored in a column: nudge
-// N lands at phaseStart + N * 5 days, so "4 nudges sent" is the same statement
-// as "this phase has been waiting 20 days". That keeps the Airtable schema
+// N lands at phaseStart + N * 4 days, so "4 nudges sent" is the same statement
+// as "this phase has been waiting 16 days". That keeps the Airtable schema
 // untouched. Missed cron ticks only ever make the real count LOWER than the
 // derived one, so the error is always toward closing a beat late, never early.
 const REMINDER_MAX = 4;
@@ -699,14 +700,14 @@ async function processPendingReminders(cfg, force) {
           : createdIso);
 
       // Roll forward from the last nudge, but ignore a stamp left over from
-      // an earlier phase so the new recipient still gets a full 5 days.
+      // an earlier phase so the new recipient still gets a full 4 days.
       const stamp = req.fields['Reminder Sent At'] ? new Date(req.fields['Reminder Sent At']) : null;
       const baseline = (stamp && stamp > phaseStart) ? stamp : phaseStart;
       const dueForNudge = (now - baseline) / 36e5 > REMINDER_EVERY_HOURS;
 
       // Deliberately NOT bailing out here when a nudge isn't due. The auto
       // close checks further down have to run every morning — gating them on
-      // the 5-day cadence would mean a request only gets closed on the days it
+      // the 4-day cadence would mean a request only gets closed on the days it
       // would otherwise have been nagged. (changed 2026-09-24)
       const teacherId = (req.fields['Teacher'] || [])[0];
       const leaderId  = (req.fields['Requesting Leader'] || [])[0];

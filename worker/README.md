@@ -16,7 +16,7 @@ A Cloudflare Worker that polls Airtable every 5 minutes and sends transactional 
 - **A.** New teaching request → email teacher
 - **B.** Teacher responded (Accepted / Declined / Counter-Proposed) → email leader
 - **D.** New feedback response → email teacher
-- **E.** Pending-request reminder → email teacher once when a request has sat unanswered for more than 5 full days (5 × 24h), sent during the 7am hour America/New_York (added 2026-07-30)
+- **E.** Unanswered-request reminder → nudge whoever the request is waiting on, every 4 days (4 × 24h) until it's answered, during the 7am hour America/New_York. Pending nudges the teacher; Counter-Proposed nudges the leader. After 4 reminders (~16 days) with no answer, or once the earliest requested Sunday has passed, the request is auto-closed and both sides are emailed. (Added 2026-07-30; recurring and two-directional since 2026-08-06; cadence changed from 5 days to 4 days 2026-12-04.)
 
 Every outgoing email is BCC'd to `daly@lefc.net` (the `BCC_EMAIL` var in `wrangler.toml`) for admin visibility.
 
@@ -347,7 +347,7 @@ Both run the same three processors:
 - `processNewRequests()` — finds Requests where `Created Email Sent At` is empty, looks up the linked Teacher / Leader / Class via the Airtable API, builds a branded LEFC|U HTML email, sends via SendGrid, sets `Created Email Sent At = now()`.
 - `processStatusChanges()` — finds Requests where Status is `Accepted` / `Declined` / `Counter-Proposed` AND `Last Status Emailed != Status`. Sends to the leader. Sets `Last Status Emailed = current Status`. This handles the case where a request bounces between statuses (e.g., declined then re-accepted) by re-emailing each transition.
 - `processNewFeedbackResponses()` — finds Feedback Responses where `Email Sent At` is empty, walks the Form link to find the Teacher, sends to the teacher.
-- `processPendingReminders()` — finds Requests still `Pending` with `Reminder Sent At` empty whose age (from `Created At`, falling back to record createdTime) exceeds 5 × 24 hours, and emails the teacher a nudge. On the cron it only fires during the **7am hour America/New_York** (the `Reminder Sent At` stamp means only the first tick that hour sends anything); manual `POST /run` bypasses the hour gate so you can test on demand. One reminder per request — if you later want repeat nudges every N days, change the stamp check to compare against `now - N days` instead of blank.
+- `processPendingReminders()` — finds Requests still `Pending` or `Counter-Proposed` whose original notification went out, and nudges whoever the request is waiting on every 4 days (`REMINDER_EVERY_HOURS = 4 * 24`). Age is measured from `Created At` (Pending) or `Responded At` (Counter-Proposed); `Reminder Sent At` is a rolling stamp, so the next nudge is due more than 96 hours after the last one (or after phase start if there is no stamp yet). Pending nudges the teacher; Counter-Proposed nudges the leader. On the cron it only fires during the **7am hour America/New_York**; manual `POST /run` bypasses the hour gate so you can test on demand. After `REMINDER_MAX` (4) derived nudges (~16 days) with no answer, or once the earliest requested Sunday has passed, the request is auto-closed and both sides are emailed. The 30-day upcoming-class heads-up (`UPCOMING_REMINDER_DAYS`) is a separate flow and is unchanged.
 
 - `processClosedFeedbackReports()` — flow G, cron only, hourly. See the section above.
 
