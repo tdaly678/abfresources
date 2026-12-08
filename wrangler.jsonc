@@ -1,4 +1,5 @@
-// Config for the SITE Worker (`abfresources`, static assets only). The email /
+// Config for the SITE Worker (`abfresources`). Static assets, plus a tiny
+// guard script (site-guard.js) that runs only for internal paths. The email /
 // API worker has its own config in worker/wrangler.toml.
 //
 // Not meant to be run from the repo root: ./public does not exist here, so a
@@ -7,11 +8,38 @@
 {
   "name": "abfresources",
   "compatibility_date": "2026-08-17",
+  // The guard lives in the staged copy; .assetsignore keeps it (and every
+  // internal doc/config) out of the uploaded assets.
+  "main": "./public/site-guard.js",
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     // Serve 404.html for unknown paths. Without this the Worker returns an
     // empty 404, so survey short links (/12345 -> /?f=12345, handled by the
     // script in 404.html) never resolve.
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    // Only these requests reach site-guard.js (added 2026-12-08); it answers
+    // 404 for them. Everything else is served from assets without running
+    // the script. Prefix and exact patterns only (the documented forms).
+    // /feedback is also a tab route, so the bare tab URLs are excluded.
+    "run_worker_first": [
+      "/worker/*",
+      "/feedback/*",
+      "!/feedback",
+      "!/feedback/",
+      "/walkthroughs/*",
+      "/.git/*",
+      "/.wrangler/*",
+      "/CLAUDE.md",
+      "/SCHEDULING_TODO_TOM.md",
+      "/SCHEDULING_TOOL_AIRTABLE_SETUP.md",
+      "/TODO_TOMORROW.md",
+      "/bri/ROCK_TICKETS_SETUP.md",
+      "/fieldsurvey/README.md",
+      "/wrangler.jsonc",
+      "/site-guard.js",
+      "/.gitignore",
+      "/.assetsignore"
+    ]
   }
 }

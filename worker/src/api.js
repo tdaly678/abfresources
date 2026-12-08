@@ -414,13 +414,94 @@ function pickFields(rec, allowed, extra = []) {
   return { id: rec.id, fields: out, createdTime: rec.createdTime };
 }
 
+/* Public feed: no inactive people (added 2026-12-08).
+   Anonymous and gate-token callers get a feed with every Teachers / ABF
+   Leaders record whose Active is not true removed, plus anything that only
+   exists for that person. Signed-in people and admins still get the full
+   feed: admin needs inactive records (sign-in-as, reactivation), and a
+   signed-in leader's or teacher's request history must keep resolving
+   names for requests that involve someone who has since gone inactive.
+
+   The rule, applied to the raw Airtable records:
+     1. Drop inactive Teachers and ABF Leaders.
+     2. Drop rows that belong ONLY to inactive teachers: Availability,
+        Courses and Requests whose Teacher link is non-empty and every
+        linked teacher is inactive. (Their availability Key formula and
+        course titles name the person.)
+     3. Everything else is kept. Inside every kept record, any array value
+        that is the id of a dropped person or row is removed (Feedback Form
+        Teacher links, a request's Requesting Leader, class reverse links,
+        Sundays reverse links), and any lookup string equal to an inactive
+        person's name is removed unless an active person has that name too.
+     4. ABF Classes 'Leaders' (free text) loses a comma / & / "and"
+        separated name equal to an inactive-only name.
+   So bookings by an inactive LEADER with an active teacher stay (the
+   teacher's booked Sundays must still show), they just lose the leader
+   link. Feedback Forms always stay, with titles, so closed survey links
+   still say "closed" and the WBF forms still load. Templates are never
+   touched. */
+export function scrubInactivePeople(data) {
+  const isActive = r => ((r && r.fields) || {}).Active === true;
+  const nameOf = r => String(((r && r.fields) || {}).Name || '').trim();
+  const people = [...(data.teachers || []), ...(data.abfLeaders || [])];
+  const inactive = people.filter(r => !isActive(r));
+  if (!inactive.length) return data;
+
+  const dropIds = new Set(inactive.map(r => r.id));
+  const activeNames = new Set(people.filter(isActive).map(r => nameOf(r).toLowerCase()).filter(Boolean));
+  const goneNames = new Set(inactive.map(r => nameOf(r).toLowerCase())
+    .filter(n => n && !activeNames.has(n)));
+
+  const inactiveTeacherIds = new Set((data.teachers || []).filter(r => !isActive(r)).map(r => r.id));
+  const onlyInactiveTeacher = r => {
+    const t = ((r.fields || {}).Teacher) || [];
+    return Array.isArray(t) && t.length > 0 && t.every(id => inactiveTeacherIds.has(id));
+  };
+  const out = { ...data };
+  out.teachers = (data.teachers || []).filter(isActive);
+  out.abfLeaders = (data.abfLeaders || []).filter(isActive);
+  for (const k of ['availability', 'courses', 'requests']) {
+    if (!Array.isArray(data[k])) continue;
+    out[k] = data[k].filter(r => {
+      if (!onlyInactiveTeacher(r)) return true;
+      dropIds.add(r.id);
+      return false;
+    });
+  }
+
+  const cleanVal = v => {
+    if (!Array.isArray(v)) return v;
+    return v.filter(x => !(typeof x === 'string' &&
+      (dropIds.has(x) || goneNames.has(x.trim().toLowerCase()))));
+  };
+  const cleanLeadersText = s => {
+    if (typeof s !== 'string' || !s.trim()) return s;
+    const parts = s.split(/\s*(?:,|&|\band\b)\s*/i).map(p => p.trim()).filter(Boolean);
+    const kept = parts.filter(p => !goneNames.has(p.toLowerCase()));
+    return kept.length === parts.length ? s : kept.join(', ');
+  };
+  const cleanRec = (r, isClass) => {
+    const f = { ...(r.fields || {}) };
+    for (const key of Object.keys(f)) f[key] = cleanVal(f[key]);
+    if (isClass && 'Leaders' in f) f.Leaders = cleanLeadersText(f.Leaders);
+    return { ...r, fields: f };
+  };
+  for (const k of Object.keys(out)) {
+    if (k === 'feedbackTemplates' || !Array.isArray(out[k])) continue;
+    out[k] = out[k].map(r => cleanRec(r, k === 'abfClasses'));
+  }
+  return out;
+}
+
 /* Anonymous bootstrap cache (added 2026-10-21). Every page load used to
    pull ten tables from Airtable (~45 paged calls as availability grows),
    and a handful of people loading the site at the same moment could trip
    Airtable's 5 req/s limit. Anonymous callers all get the same sanitized
    payload, so it is kept in KV for BOOT_CACHE_TTL seconds and dropped on
    any write through the proxy. Signed-in callers always read live. */
-const BOOT_CACHE_KEY = 'boot:anon:v1';
+// v2 (2026-12-08): the public feed drops inactive people, so a v1 entry
+// cached before that deploy is never served.
+const BOOT_CACHE_KEY = 'boot:anon:v2';
 const BOOT_CACHE_TTL = 60; // KV minimum
 async function dropBootCache(env) {
   if (!env.RATE) return;
@@ -478,11 +559,15 @@ async function apiBootstrap(request, env, cors) {
     outResps = fbResps.filter(r => (((r.fields || {}).Form) || []).some(fid => myFormIds.has(fid)));
   }
 
-  const payload = JSON.stringify({
+  let out = {
     abfClasses: classes, teachers: outTeachers, abfLeaders: outLeaders,
     courses, sundays, availability: avail, requests: outReqs,
     feedbackTemplates: fbTpls, feedbackForms: fbForms, feedbackResponses: outResps,
-  });
+  };
+  // Public feed (anonymous or gate token): no inactive people. See
+  // scrubInactivePeople. Signed-in people and admins keep the full feed.
+  if (!signedIn) out = scrubInactivePeople(out);
+  const payload = JSON.stringify(out);
   if (cacheable) {
     try { await env.RATE.put(BOOT_CACHE_KEY, payload, { expirationTtl: BOOT_CACHE_TTL }); } catch { /* non-fatal */ }
   }

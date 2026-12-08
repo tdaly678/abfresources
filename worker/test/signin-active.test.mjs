@@ -103,7 +103,7 @@ r = await boot(personToken);
 ok(r.headers.get('x-abf-cache') === 'bypass', 'person token signed in before revoke');
 
 kv.m.set('revoked:' + ACTIVE_ID, '1');
-kv.m.delete('boot:anon:v1');
+kv.m.delete('boot:anon:v2');
 r = await boot(personToken);
 ok(r.headers.get('x-abf-cache') !== 'bypass', 'revoked person token treated as anonymous');
 

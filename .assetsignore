@@ -1,0 +1,42 @@
+# Files wrangler must NOT upload to the public site (added 2026-12-08).
+# Same syntax as .gitignore. The deploy recipe copies the repo into
+# /tmp/abfdeploy/public, so this file lands at the root of the assets
+# directory, which is where wrangler reads it.
+#
+# Pages, PDFs, images, robots.txt, sitemap.xml and _redirects are NOT listed
+# here and keep publishing. No page fetches a .json or .md file.
+
+# Repo notes and docs (CLAUDE.md, TODO, READMEs, walkthrough packs)
+*.md
+
+# Scripts, configs, data exports
+*.py
+*.json
+*.jsonc
+*.toml
+*.mjs
+*.sh
+*.xlsx
+*.csv
+*.docx
+*.tgz
+*.zip
+*.bak
+*.orig
+
+# Whole internal folders (email/API worker source and tests, feedback
+# build notes, seed script, mockups, NotebookLM source packs)
+worker/
+feedback/
+walkthroughs/
+
+# Dotfiles and local scratch
+.git/
+.wrangler/
+.gitignore
+.assetsignore
+.tmp*
+.DS_Store
+
+# The site guard script is the Worker's code, not an asset
+site-guard.js

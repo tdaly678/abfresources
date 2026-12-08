@@ -8974,7 +8974,14 @@
 
     list.innerHTML = '';
 
-    let courses = DataStore.listCourses().slice();
+    // Hide courses of inactive teachers (2026-12-08). The public feed already
+    // drops them; signed-in callers still get inactive teachers, so filter
+    // here too. A teacher acting as themselves still sees their own.
+    const meT = Identity.asTeacher();
+    let courses = DataStore.listCourses().filter(c => {
+      const t = c.teacherId ? DataStore.getTeacher(c.teacherId) : null;
+      return !t || t.active || (meT && meT.id === t.id);
+    });
     const totalCount = courses.length;
 
     // Apply teacher filter
