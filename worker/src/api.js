@@ -204,10 +204,21 @@ async function verifyToken(env, token) {
   } catch { return null; }
 }
 
+// Person sessions (payload.id, not admin) can be revoked before they expire
+// by writing KV key `revoked:<recordId>` in the RATE namespace (added
+// 2026-12-08). One KV read, only for those tokens; admin, gate and rock
+// tokens never touch KV. A KV error fails open.
 async function sessionFrom(request, env) {
   const auth = request.headers.get('Authorization') || '';
   const m = auth.match(/^Bearer\s+(.+)$/i);
-  return m ? verifyToken(env, m[1]) : null;
+  if (!m) return null;
+  const payload = await verifyToken(env, m[1]);
+  if (payload && payload.id && !payload.adm && env.RATE) {
+    try {
+      if (await env.RATE.get('revoked:' + payload.id)) return null;
+    } catch { /* fail open */ }
+  }
+  return payload;
 }
 
 /* ─── rate limiting (KV; fails open if binding missing) ─────────────── */
@@ -358,6 +369,10 @@ async function apiSignin(request, env, cors) {
   const f = rec.fields || {};
 
   if (!isAdmin) {
+    // Deactivated people cannot sign in (2026-12-08). Checked before the PIN.
+    if (f.Active !== true) {
+      return json({ ok: false, error: 'This account is not active. Contact Tom.' }, 401, cors);
+    }
     const digits = String(f.Phone || '').replace(/\D/g, '');
     const last4 = digits.length >= 4 ? digits.slice(-4) : '';
     if (!last4 || String(pin || '') !== last4) {
